@@ -207,7 +207,7 @@ def shell_top(root):
     logo = f'<a class="x-logo" href="{home_link}" aria-label="Toolsaku home"><span data-logo></span><span class="x-wm">Toolsaku<small class="x-tag">作 · <span data-i18n="logo.tag">means create</span></small></span></a>'
     return f"""
     <div class="x-app">
-      <div class="x-bg" aria-hidden="true"><i class="x-blob x-b1"></i><i class="x-blob x-b2"></i><i class="x-blob x-b3"></i><span class="x-shine"><i></i></span></div>
+      <div class="x-bg" aria-hidden="true"><i class="x-blob x-b1"></i><i class="x-blob x-b2"></i><i class="x-blob x-b3"></i><i class="x-aurora"></i><i class="x-stars"></i><i class="x-stars x-stars2"></i><span class="x-shine"><i></i></span></div>
       <div class="x-ticker" role="region" aria-label="Toolsaku highlights">
         <div class="x-ticker__track">
           <ul class="x-ticker__group">{items}</ul>
