@@ -127,10 +127,14 @@
   var io = !reduce && "IntersectionObserver" in window ? new IntersectionObserver(function (es) {
     var k = 0;
     es.forEach(function (en) {
-      if (!en.isIntersecting) return;
-      en.target.style.animationDelay = Math.min(k++, 10) * 55 + "ms";
-      en.target.classList.add("x-fx-in");
-      io.unobserve(en.target);
+      var t = en.target;
+      if (!en.isIntersecting) {
+        // left the screen: reset so it pops again when it comes back, from whichever side it left
+        if (t.classList.contains("x-fx-in")) { t.classList.remove("x-fx-in"); t.classList.toggle("x-fx-top", en.boundingClientRect.top < 0); }
+        return;
+      }
+      t.style.animationDelay = Math.min(k++, 10) * 55 + "ms";
+      t.classList.add("x-fx-in");
     });
   }, { threshold: 0.05, rootMargin: "0px 0px -24px 0px" }) : null;
   var REVEAL = ".x-card, .tool-card, .x-pop a, .x-cat-head, .x-steps li, .x-faq details, .x-box";

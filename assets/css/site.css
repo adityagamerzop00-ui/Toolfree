@@ -776,3 +776,7 @@ html .x-app .x-cr b { font-size: 19px; letter-spacing: -.01em; font-variant-nume
 :root[data-theme="light"] .x-aurora { opacity: .45; }
 @media (max-width: 640px) { .x-aurora { width: 200vmax; height: 200vmax; margin: -100vmax 0 0 -100vmax; } .x-stars2 { display: none; } }
 @media (prefers-reduced-motion: reduce) { .x-aurora, .x-stars { animation: none !important; } }
+
+/* cards pop in both ways: scrolling back up, they drop in from above */
+.x-fx-up.x-fx-top.x-fx-in { animation-name: x-pop-in-top; }
+@keyframes x-pop-in-top { from { opacity: 0; transform: translate3d(0, -18px, 0) scale(.94); } }
