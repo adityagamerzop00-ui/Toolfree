@@ -111,7 +111,7 @@
 
   const F = (id, label, val, x = "") => `<label class="x-cf"><span>${label}</span><input id="${id}" type="number" inputmode="decimal" value="${val}" ${x}></label>`;
   const seg = (name, opts, cur, label) => `<div class="x-seg" role="group" aria-label="${label}">${opts.map(([v, t]) => `<button type="button" data-seg="${name}" data-v="${v}" aria-pressed="${v === cur}">${t}</button>`).join("")}</div>`;
-  const tiles = (a) => `<div class="x-cr">${a.map(([v, l, big]) => `<div${big ? ' class="x-cbig"' : ""}><b>${v}</b><span>${l}</span></div>`).join("")}</div>`;
+  const tiles = (a) => `<div class="x-cr">${a.map(([v, l, big]) => `<div${big ? ` class="${big === "w" ? "x-cwide" : big === "bw" ? "x-cbig x-cwide" : "x-cbig"}"` : ""}><b>${v}</b><span>${l}</span></div>`).join("")}</div>`;
   const err = (m) => `<p class="x-cerr" role="alert">${m}</p>`;
   /* Mount a calculator: html above a live output; upd(q, num, sv) returns the output html. */
   function mk(m, html, upd) {
@@ -135,7 +135,22 @@
   const dd = (a, b) => Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 864e5);
 
   function toolAge(m) {
-    mk(m, `<div class="x-cg"><label class="x-cf"><span>Date of birth</span><input id="ca-dob" type="date"></label><label class="x-cf"><span>Age as of</span><input id="ca-as" type="date" value="${iso(new Date())}"></label></div>`, (q) => {
+    const P = (n) => String(n).padStart(2, "0");
+    /* Exact age from birth date+time to now: whole y/m/d, then h/m/s left over */
+    const live = (b, tm) => {
+      const t = /^(\d{2}):(\d{2})$/.exec(tm || ""), B = new Date(b.getFullYear(), b.getMonth(), b.getDate(), t ? +t[1] : 0, t ? +t[2] : 0);
+      const now = new Date(), ms = now - B;
+      if (ms < 0) return null;
+      const tod = B - new Date(B.getFullYear(), B.getMonth(), B.getDate()), N = new Date(now - tod);
+      let y = N.getFullYear() - B.getFullYear(), mo = N.getMonth() - B.getMonth(), d = N.getDate() - B.getDate();
+      if (d < 0) { mo--; d += new Date(N.getFullYear(), N.getMonth(), 0).getDate(); }
+      if (mo < 0) { y--; mo += 12; }
+      return { a: `${y} y ${mo} m ${d} d ${P(N.getHours())} h ${P(N.getMinutes())} m ${P(N.getSeconds())} s`,
+        h: fmt(Math.floor(ms / 36e5)), mi: fmt(Math.floor(ms / 6e4)), s: fmt(Math.floor(ms / 1e3)) };
+    };
+    let st = null;
+    mk(m, `<div class="x-cg"><label class="x-cf"><span>Date of birth</span><input id="ca-dob" type="date"></label><label class="x-cf"><span>Time of birth (optional)</span><input id="ca-tm" type="time"></label><label class="x-cf"><span>Age as of</span><input id="ca-as" type="date" value="${iso(new Date())}"></label></div>`, (q) => {
+      st = null;
       const b = pd(q("#ca-dob").value), a = pd(q("#ca-as").value);
       if (!b || !a) return `<p>Enter your date of birth to see your age.</p>`;
       if (b > a) return err("Date of birth is after the 'as of' date.");
@@ -146,10 +161,21 @@
       let nb = new Date(a.getFullYear(), b.getMonth(), b.getDate());
       if (nb < a) nb = new Date(a.getFullYear() + 1, b.getMonth(), b.getDate());
       const left = dd(a, nb);
-      return tiles([[`${y} y ${mo} m ${d} d`, "Age", 1], [fmt(tot), "Total days"], [`${fmt(Math.floor(tot / 7))} wk ${tot % 7} d`, "Total weeks"],
-        [left ? `${fmt(left)} days` : "Today 🎉", `Next birthday (turning ${nb.getFullYear() - b.getFullYear()})`], [b.toLocaleDateString("en-IN", { weekday: "long" }), "Day you were born"]]);
+      const L = iso(a) === iso(new Date()) && live(b, q("#ca-tm").value);
+      if (L) st = [b, q("#ca-tm").value];
+      const lv = (k, v) => `<i data-lv="${k}">${v}</i>`;
+      return tiles((L ? [[lv("a", L.a), "Age right now", "bw"], [lv("h", L.h), "Total hours"], [lv("mi", L.mi), "Total minutes"], [lv("s", L.s), "Total seconds", "w"]] : [[`${y} y ${mo} m ${d} d`, "Age", 1]]).concat(
+        [[fmt(tot), "Total days"], [`${fmt(Math.floor(tot / 7))} wk ${tot % 7} d`, "Total weeks"],
+        [left ? `${fmt(left)} days` : "Today 🎉", `Next birthday (turning ${nb.getFullYear() - b.getFullYear()})`], [b.toLocaleDateString("en-IN", { weekday: "long" }), "Day you were born"]]));
     });
+    /* Tick only the live numbers, once a second, so tiles never re-render or re-animate */
+    setInterval(() => {
+      if (!st || document.hidden || !m.isConnected) return;
+      const L = live(st[0], st[1]);
+      if (L) m.querySelectorAll("[data-lv]").forEach((e) => { const v = L[e.dataset.lv]; if (e.textContent !== v) e.textContent = v; });
+    }, 1000);
   }
+
 
   function toolPct(m) {
     const L = { of: ["Percentage (X%)", "Of number (Y)"], is: ["Value (X)", "Of total (Y)"], ch: ["From (X)", "To (Y)"] };

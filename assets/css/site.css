@@ -780,3 +780,7 @@ html .x-app .x-cr b { font-size: 19px; letter-spacing: -.01em; font-variant-nume
 /* cards pop in both ways: scrolling back up, they drop in from above */
 .x-fx-up.x-fx-top.x-fx-in { animation-name: x-pop-in-top; }
 @keyframes x-pop-in-top { from { opacity: 0; transform: translate3d(0, -18px, 0) scale(.94); } }
+
+/* Age calculator live counter */
+html .x-app .x-cr b i[data-lv] { font-style: normal; }
+html .x-app .x-cr .x-cwide { grid-column: 1 / -1; }
