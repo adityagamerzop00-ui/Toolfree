@@ -92,7 +92,8 @@
   mute.className = "x-fx-mute";
   mute.setAttribute("aria-label", "Sound on/off");
   function paint() {
-    mute.textContent = on ? "🔊" : "🔇";
+    mute.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/>' +
+      (on ? '<path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>' : '<path d="m22 9-6 6M16 9l6 6"/>') + "</svg>";
     mute.setAttribute("aria-pressed", on ? "true" : "false");
     mute.title = on ? "Sound on" : "Sound off";
   }
@@ -122,22 +123,35 @@
     }
   }
 
+  // Scroll reveal: whatever enters the screen together pops in one after another.
   var io = !reduce && "IntersectionObserver" in window ? new IntersectionObserver(function (es) {
+    var k = 0;
     es.forEach(function (en) {
       if (!en.isIntersecting) return;
+      en.target.style.animationDelay = Math.min(k++, 10) * 55 + "ms";
       en.target.classList.add("x-fx-in");
       io.unobserve(en.target);
     });
-  }, { threshold: 0.05 }) : null;
+  }, { threshold: 0.05, rootMargin: "0px 0px -24px 0px" }) : null;
+  var REVEAL = ".x-card, .tool-card, .x-pop a, .x-cat-head, .x-steps li, .x-faq details, .x-box";
   function stagger(root) {
-    if (!io || !root.querySelectorAll) return;
-    var list = root.querySelectorAll(".x-card:not(.x-fx-seen), .tool-card:not(.x-fx-seen)");
-    Array.prototype.forEach.call(list, function (c, i) {
+    if (!root.querySelectorAll) return;
+    Array.prototype.forEach.call(root.querySelectorAll("input[type=range]:not(.x-fx-rg)"), function (r) { r.classList.add("x-fx-rg"); fill(r); });
+    if (!io) return;
+    var list = root.querySelectorAll(REVEAL.split(", ").map(function (s) { return s + ":not(.x-fx-seen)"; }).join(", "));
+    Array.prototype.forEach.call(list, function (c) {
       c.classList.add("x-fx-seen", "x-fx-up");
-      c.style.animationDelay = Math.min(i, 20) * 40 + "ms";
       io.observe(c);
     });
   }
+
+  // Range sliders: --p is how far the gradient fill runs along the track.
+  function fill(r) {
+    var min = +r.min || 0, max = r.max === "" ? 100 : +r.max, v = +r.value;
+    r.style.setProperty("--p", (max > min ? (v - min) / (max - min) * 100 : 0) + "%");
+  }
+  document.addEventListener("input", function (e) { if (e.target && e.target.type === "range") fill(e.target); }, true);
+  document.addEventListener("change", function (e) { if (e.target && e.target.type === "range") fill(e.target); }, true);
 
   var main = document.getElementById("x-view") || document.querySelector("main") || document.body;
   var pend = false;
