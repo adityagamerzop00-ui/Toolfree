@@ -48,6 +48,8 @@ GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN = "https://oauth2.googleapis.com/token"
 GOOGLE_REVOKE = "https://oauth2.googleapis.com/revoke"
 YT_SCOPE = "https://www.googleapis.com/auth/youtube.upload"
+YT_READ = "https://www.googleapis.com/auth/youtube.readonly"
+YT_API = "https://www.googleapis.com/youtube/v3"
 YT_UPLOAD = "https://www.googleapis.com/upload/youtube/v3/videos"
 FB_DIALOG = f"https://www.facebook.com/{GRAPH}/dialog/oauth"
 GRAPH_URL = f"https://graph.facebook.com/{GRAPH}"
@@ -187,6 +189,7 @@ def pkce():
 
 
 def save_conn(user_id, provider, account_id, name, token, refresh=None, expires_at=None, extra=None):
+    STUDIO_CACHE.pop(user_id, None)
     with closing(db()) as c, c:
         c.execute("""INSERT INTO connections (user_id, provider, account_id, account_name, token_enc, refresh_enc, expires_at, extra, created_at)
                      VALUES (?,?,?,?,?,?,?,?,?)
@@ -222,7 +225,7 @@ def me(req: Request):
 # ---- Google login (+ YouTube) ---------------------------------------------------------
 def google_redirect(then, back, login_hint=None):
     if not GOOGLE_CLIENT_ID: return RedirectResponse(with_q(back, account_error="not_configured"), 303)
-    scopes = ["openid", "email", "profile"] + ([YT_SCOPE] if then == "youtube" else [])
+    scopes = ["openid", "email", "profile"] + ([YT_SCOPE, YT_READ] if then == "youtube" else [])
     v, ch = pkce()
     st = new_state(kind="google", then=then, back=back, verifier=v)
     q = {"client_id": GOOGLE_CLIENT_ID, "redirect_uri": PUBLIC_URL + "/api/auth/google/callback", "response_type": "code",
@@ -280,10 +283,19 @@ async def google_cb(req: Request, state: str = "", code: str = "", error: str = 
                       (claims["sub"], claims.get("email"), claims.get("name"), now()))
             uid = c.execute("SELECT id FROM users WHERE google_sub=?", (claims["sub"],)).fetchone()["id"]
     if then == "youtube":
-        if YT_SCOPE in (t.get("scope") or "").split():
-            # One Google account = one YouTube connection (the upload goes to that account's channel).
-            save_conn(uid, "youtube", claims["sub"], claims.get("email") or "YouTube", t.get("access_token"), t.get("refresh_token"),
-                      now() + int(t.get("expires_in", 3600)) - 60)
+        granted = (t.get("scope") or "").split()
+        if YT_SCOPE in granted:
+            # One sign-in = one YouTube channel (the one picked on Google's screen). Connect again for more channels.
+            acc, name, extra = claims["sub"], claims.get("email") or "YouTube", {}
+            if YT_READ in granted:
+                ch = await yt_my_channel(t.get("access_token"))
+                if ch:
+                    acc, name = "ch:" + ch["id"], ch["snippet"].get("title") or name
+                    extra = {"channel_id": ch["id"], "email": claims.get("email")}
+                    with closing(db()) as c, c:  # the same channel saved by an older connect (keyed by Google id) is replaced
+                        c.execute("DELETE FROM connections WHERE user_id=? AND provider='youtube' AND account_id=?", (uid, claims["sub"]))
+            save_conn(uid, "youtube", acc, name, t.get("access_token"), t.get("refresh_token"),
+                      now() + int(t.get("expires_in", 3600)) - 60, extra)
             dest = with_q(back, connected="youtube")
         else:
             dest = with_q(back, account_error="youtube_not_allowed")
@@ -294,6 +306,16 @@ async def google_cb(req: Request, state: str = "", code: str = "", error: str = 
     resp = RedirectResponse(dest, 303)
     if not me_now or me_now["id"] != uid: set_session(resp, uid)
     return resp
+
+
+async def yt_my_channel(tok):
+    try:
+        async with http() as h:
+            r = await h.get(YT_API + "/channels", params={"part": "snippet", "mine": "true"}, headers={"Authorization": "Bearer " + tok})
+        items = r.json().get("items") if r.status_code == 200 else None
+        return items[0] if items else None
+    except (httpx.HTTPError, ValueError):
+        return None
 
 
 async def yt_access_token(conn):
@@ -413,6 +435,7 @@ async def disconnect(cid: int, req: Request):
         c.execute("DELETE FROM connections WHERE id=?", (cid,))
         left = c.execute("SELECT COUNT(*) FROM connections WHERE user_id=? AND provider IN ('instagram','facebook')", (u["id"],)).fetchone()[0]
     await revoke(conn, conn["provider"] != "youtube" and left == 0)
+    STUDIO_CACHE.pop(u["id"], None)
     return {"ok": True}
 
 
@@ -577,6 +600,102 @@ def post_status(jid: str, req: Request):
     j = JOBS.get(jid)
     if not j or j["user"] != u["id"]: raise HTTPException(404)
     return JSONResponse({k: j[k] for k in ("status", "step", "url", "error")}, headers={"Cache-Control": "no-store"})
+
+
+# ---- Studio: every connected account in one dashboard ---------------------------------
+# GET /api/studio/overview: per account its profile, follower count and latest posts. Read-only, cached 5 min per user.
+STUDIO_CACHE = {}  # user id -> (time, payload)
+STUDIO_TTL = 300
+STUDIO_POSTS = 6
+
+
+class Reconnect(Exception):
+    pass
+
+
+def _ok(r):
+    if r.status_code in (401, 403) or (r.status_code == 400 and "OAuth" in r.text): raise Reconnect()
+    if r.status_code != 200: raise PostError(_err(r))
+    return r.json()
+
+
+async def studio_youtube(h, conn):
+    tok = await yt_access_token(conn)
+    auth = {"Authorization": "Bearer " + tok}
+    j = _ok(await h.get(YT_API + "/channels", params={"part": "snippet,statistics,contentDetails", "mine": "true"}, headers=auth))
+    if not j.get("items"): raise Reconnect()
+    ch = j["items"][0]; st = ch.get("statistics", {})
+    uploads = ch.get("contentDetails", {}).get("relatedPlaylists", {}).get("uploads")
+    posts = []
+    if uploads:
+        pl = _ok(await h.get(YT_API + "/playlistItems", params={"part": "contentDetails", "playlistId": uploads, "maxResults": STUDIO_POSTS}, headers=auth))
+        ids = [i["contentDetails"]["videoId"] for i in pl.get("items", [])]
+        if ids:
+            v = _ok(await h.get(YT_API + "/videos", params={"part": "snippet,statistics", "id": ",".join(ids)}, headers=auth))
+            for x in v.get("items", []):
+                sn, vs = x.get("snippet", {}), x.get("statistics", {})
+                th = sn.get("thumbnails", {})
+                posts.append({"title": sn.get("title", ""), "thumb": (th.get("medium") or th.get("default") or {}).get("url"),
+                              "url": "https://www.youtube.com/watch?v=" + x["id"], "at": sn.get("publishedAt"),
+                              "views": int(vs.get("viewCount", 0)), "likes": int(vs.get("likeCount", 0)), "comments": int(vs.get("commentCount", 0))})
+    sn = ch.get("snippet", {})
+    return {"name": sn.get("title"), "handle": sn.get("customUrl"), "avatar": (sn.get("thumbnails", {}).get("default") or {}).get("url"),
+            "url": "https://www.youtube.com/channel/" + ch["id"],
+            "followers": None if st.get("hiddenSubscriberCount") else int(st.get("subscriberCount", 0)),
+            "posts_count": int(st.get("videoCount", 0)), "views": int(st.get("viewCount", 0)), "posts": posts}
+
+
+async def studio_instagram(h, conn):
+    tok, ig = dec(conn["token_enc"]), conn["account_id"]
+    p = _ok(await h.get(f"{GRAPH_URL}/{ig}", params={"fields": "username,name,profile_picture_url,followers_count,media_count", "access_token": tok}))
+    m = _ok(await h.get(f"{GRAPH_URL}/{ig}/media", params={"fields": "caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count",
+                                                           "limit": STUDIO_POSTS, "access_token": tok}))
+    posts = [{"title": (x.get("caption") or "")[:120], "thumb": x.get("thumbnail_url") or (x.get("media_url") if x.get("media_type") != "VIDEO" else None),
+              "url": x.get("permalink"), "at": x.get("timestamp"), "likes": x.get("like_count"), "comments": x.get("comments_count")} for x in m.get("data", [])]
+    return {"name": "@" + p["username"] if p.get("username") else conn["account_name"], "handle": p.get("name"), "avatar": p.get("profile_picture_url"),
+            "url": "https://www.instagram.com/" + p.get("username", ""), "followers": p.get("followers_count"), "posts_count": p.get("media_count"), "posts": posts}
+
+
+async def studio_facebook(h, conn):
+    tok, page = dec(conn["token_enc"]), conn["account_id"]
+    p = _ok(await h.get(f"{GRAPH_URL}/{page}", params={"fields": "name,link,fan_count,followers_count,picture{url}", "access_token": tok}))
+    m = _ok(await h.get(f"{GRAPH_URL}/{page}/posts", params={"fields": "message,created_time,permalink_url,full_picture",
+                                                             "limit": STUDIO_POSTS, "access_token": tok}))
+    posts = [{"title": (x.get("message") or "")[:120], "thumb": x.get("full_picture"), "url": x.get("permalink_url"), "at": x.get("created_time")}
+             for x in m.get("data", [])]
+    return {"name": p.get("name") or conn["account_name"], "avatar": ((p.get("picture") or {}).get("data") or {}).get("url"),
+            "url": p.get("link") or "https://www.facebook.com/" + page, "followers": p.get("followers_count", p.get("fan_count")), "posts": posts}
+
+
+STUDIO_READERS = {"youtube": studio_youtube, "instagram": studio_instagram, "facebook": studio_facebook}
+
+
+async def studio_one(h, conn):
+    base = {"id": conn["id"], "provider": conn["provider"], "name": conn["account_name"]}
+    try:
+        return {**base, "status": "ok", **await STUDIO_READERS[conn["provider"]](h, conn)}
+    except (Reconnect, HTTPException):
+        return {**base, "status": "reconnect"}
+    except (PostError, httpx.HTTPError, ValueError, KeyError) as e:
+        return {**base, "status": "error", "error": (str(e) or type(e).__name__)[:200]}
+
+
+@app.get("/api/studio/overview")
+async def studio_overview(req: Request, fresh: int = 0):
+    u = need_user(req)
+    hit = STUDIO_CACHE.get(u["id"])
+    if hit and not fresh and hit[0] > now() - STUDIO_TTL:
+        return JSONResponse(hit[1], headers={"Cache-Control": "no-store"})
+    with closing(db()) as c:
+        conns = [dict(r) for r in c.execute("SELECT * FROM connections WHERE user_id=? ORDER BY provider, id", (u["id"],)).fetchall()]
+    sem = asyncio.Semaphore(6)
+    async with http() as h:
+        async def one(conn):
+            async with sem: return await studio_one(h, conn)
+        accounts = await asyncio.gather(*[one(x) for x in conns])
+    payload = {"user": {"email": u["email"], "name": u["name"]}, "accounts": accounts, "at": now()}
+    STUDIO_CACHE[u["id"]] = (now(), payload)
+    return JSONResponse(payload, headers={"Cache-Control": "no-store"})
 
 
 # ---- AI Stream Moment Finder ----------------------------------------------------------

@@ -27,7 +27,7 @@ def fake(req: httpx.Request):
         code = body["code"][0]
         sub = "sub-" + code
         idt = "x." + b64({"aud": "gid", "iss": "https://accounts.google.com", "exp": int(time.time()) + 600, "sub": sub, "email": code + "@gmail.com", "name": code}) + ".y"
-        scope = "openid email profile" + (" " + A.YT_SCOPE if code.startswith("yt") else "")
+        scope = "openid email profile" + (" " + A.YT_SCOPE if code.startswith("yt") else "") + (" " + A.YT_READ if code.startswith("ytr") else "")
         return httpx.Response(200, json={"id_token": idt, "access_token": "yt-acc", "refresh_token": "yt-ref", "expires_in": 3600, "scope": scope})
     if u.startswith(A.GOOGLE_REVOKE): return httpx.Response(200)
     if u.startswith(A.YT_UPLOAD) and req.method == "POST":
@@ -43,6 +43,25 @@ def fake(req: httpx.Request):
         return httpx.Response(200, json={"data": [{"id": "page1", "name": "My Page", "access_token": "page-tok",
                                                     "instagram_business_account": {"id": "ig1", "username": "creator"}},
                                                    {"id": "page2", "name": "Other", "access_token": "page2-tok"}]})
+    if u.startswith(A.YT_API + "/channels"):
+        return httpx.Response(200, json={"items": [{"id": "UC1", "snippet": {"title": "Aditya Gaming", "customUrl": "@adi", "thumbnails": {"default": {"url": "https://yt.example/a.jpg"}}},
+                                                    "statistics": {"subscriberCount": "1200", "videoCount": "40", "viewCount": "99000"},
+                                                    "contentDetails": {"relatedPlaylists": {"uploads": "UU1"}}}]})
+    if u.startswith(A.YT_API + "/playlistItems"): return httpx.Response(200, json={"items": [{"contentDetails": {"videoId": "v1"}}]})
+    if u.startswith(A.YT_API + "/videos"):
+        return httpx.Response(200, json={"items": [{"id": "v1", "snippet": {"title": "Clip", "publishedAt": "2026-11-20T10:00:00Z", "thumbnails": {"medium": {"url": "https://yt.example/v1.jpg"}}},
+                                                    "statistics": {"viewCount": "500", "likeCount": "20", "commentCount": "3"}}]})
+    if req.method == "GET" and u.startswith(A.GRAPH_URL + "/ig1/media"):
+        return httpx.Response(200, json={"data": [{"caption": "Hello", "media_type": "VIDEO", "thumbnail_url": "https://ig.example/t.jpg",
+                                                   "permalink": "https://www.instagram.com/reel/x/", "timestamp": "2026-11-21T09:00:00+0000", "like_count": 7, "comments_count": 1}]})
+    if req.method == "GET" and u.startswith(A.GRAPH_URL + "/ig1?"):
+        return httpx.Response(200, json={"username": "creator", "name": "Creator", "followers_count": 5000, "media_count": 80})
+    if req.method == "GET" and u.startswith(A.GRAPH_URL + "/page1/posts"):
+        return httpx.Response(200, json={"data": [{"message": "New video", "created_time": "2026-11-21T09:00:00+0000", "permalink_url": "https://www.facebook.com/p/1"}]})
+    if req.method == "GET" and u.startswith(A.GRAPH_URL + "/page1?"):
+        return httpx.Response(200, json={"name": "My Page", "link": "https://www.facebook.com/mypage", "followers_count": 300})
+    if req.method == "GET" and u.startswith(A.GRAPH_URL + "/page2"):
+        return httpx.Response(400, json={"error": {"message": "Error validating access token: OAuth"}})
     if u.startswith(A.GRAPH_URL + "/ig1/media_publish"): return httpx.Response(200, json={"id": "M1"})
     if u.startswith(A.GRAPH_URL + "/ig1/media"): return httpx.Response(200, json={"id": "C1", "uri": "https://rupload.example/C1"})
     if u.startswith("https://rupload.example/C1"):
@@ -661,3 +680,34 @@ def test_cm_gemini_down_and_partial():
         assert r.status_code == 200
         v1, v2 = r.json()["verdicts"]
         assert v1["ok"] and v1["is_moment"] and v2["ok"] is False and v2["status"] == 502 and v2["error"]
+
+
+def test_studio_overview_all_accounts():
+    with client() as c:
+        assert c.get("/api/studio/overview").status_code == 401
+        r, q = google_login(c, "youtube", "ytr1")
+        assert "youtube.readonly" in q["scope"][0]
+        me = c.get("/api/me").json()
+        assert me["connections"][0]["name"] == "Aditya Gaming"  # named by channel, not email
+        r = c.get("/api/connect/facebook", params={"back": "/studio/"})
+        st = urllib.parse.parse_qs(urllib.parse.urlsplit(r.headers["location"]).query)["state"][0]
+        c.get("/api/connect/meta/callback", params={"state": st, "code": "c"})
+        r = c.get("/api/connect/instagram", params={"back": "/studio/"})
+        st = urllib.parse.parse_qs(urllib.parse.urlsplit(r.headers["location"]).query)["state"][0]
+        c.get("/api/connect/meta/callback", params={"state": st, "code": "c"})
+        o = c.get("/api/studio/overview").json()
+        by = {(a["provider"], a["name"]): a for a in o["accounts"]}
+        yt = by[("youtube", "Aditya Gaming")]
+        assert yt["status"] == "ok" and yt["followers"] == 1200 and yt["posts"][0]["views"] == 500 and yt["posts"][0]["url"].endswith("v=v1")
+        ig = by[("instagram", "@creator")]
+        assert ig["followers"] == 5000 and ig["posts"][0]["thumb"] == "https://ig.example/t.jpg"
+        assert by[("facebook", "My Page")]["followers"] == 300
+        assert by[("facebook", "Other")]["status"] == "reconnect"
+        n = len(CALLS)
+        c.get("/api/studio/overview")
+        assert len(CALLS) == n  # cached
+        c.get("/api/studio/overview", params={"fresh": 1})
+        assert len(CALLS) > n
+        raw = json.dumps(o)
+        assert "tok" not in raw and "yt-acc" not in raw  # no tokens in the reply
+        c.post("/api/account/delete", headers=H)

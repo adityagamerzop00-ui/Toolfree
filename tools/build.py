@@ -499,6 +499,16 @@ def not_found_page():
     return page
 
 
+# ---- Studio (private dashboard: noindex, not in the sitemap) --------------------------
+def studio_page():
+    root = "../"
+    body = """
+        <div class="x-page"><div class="x-wrap x-body"><div id="studio" class="sx" aria-live="polite"></div></div></div>
+      """
+    return (head(f"Studio | {SITE_NAME}", "Your YouTube, Instagram and Facebook accounts in one dashboard.", "", root, robots="noindex, nofollow") +
+            f'\n  <body data-page="studio" data-root="{root}">' + shell_top(root) + body + shell_bottom(root, ["studio.js"]))
+
+
 def main():
     global VER
     VER = asset_ver()
@@ -511,6 +521,7 @@ def main():
     for k, p in SITE["pages"].items():
         write(f"{k}/index.html", info_page(k, p))
     write("404.html", not_found_page())
+    write("studio/index.html", studio_page())
     def pair(t):  # hreflang alternates for a tool that has a Hindi page
         if t["id"] not in HI_TOOLS: return ""
         en, hi = url(t["slug"]), url("hi/" + t["slug"])
