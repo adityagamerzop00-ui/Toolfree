@@ -49,7 +49,7 @@ def fake(req: httpx.Request):
                                                     "contentDetails": {"relatedPlaylists": {"uploads": "UU1"}}}]})
     if u.startswith(A.YT_API + "/playlistItems"): return httpx.Response(200, json={"items": [{"contentDetails": {"videoId": "v1"}}]})
     if u.startswith(A.YT_API + "/videos"):
-        return httpx.Response(200, json={"items": [{"id": "v1", "snippet": {"title": "Clip", "publishedAt": "2026-11-20T10:00:00Z", "thumbnails": {"medium": {"url": "https://yt.example/v1.jpg"}}},
+        return httpx.Response(200, json={"items": [{"id": "v1", "contentDetails": {"duration": "PT45S"}, "snippet": {"channelId": "UC1", "title": "Clip", "publishedAt": "2026-11-20T10:00:00Z", "thumbnails": {"medium": {"url": "https://yt.example/v1.jpg"}}},
                                                     "statistics": {"viewCount": "500", "likeCount": "20", "commentCount": "3"}}]})
     if req.method == "GET" and u.startswith(A.GRAPH_URL + "/ig1/media"):
         return httpx.Response(200, json={"data": [{"caption": "Hello", "media_type": "VIDEO", "thumbnail_url": "https://ig.example/t.jpg",
@@ -75,7 +75,27 @@ def fake(req: httpx.Request):
         assert b"page-tok" in req.content
         return httpx.Response(200, json={"id": "FBV1"})
     if "/permissions" in u: return httpx.Response(200, json={"success": True})
+    if u.startswith(A.YTA_URL):
+        q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(u).query))
+        if YTA["mode"] == "denied": return httpx.Response(403, json={"error": {"message": "Insufficient Permission"}})
+        assert q["ids"] == "channel==MINE"
+        dim, mets = q.get("dimensions"), q["metrics"].split(",")
+        hdr = ([{"name": dim}] if dim else []) + [{"name": m} for m in mets]
+        if dim == "elapsedVideoTimeRatio": rows = [[i / 100, 1 - i / 150, 1.1] for i in range(1, 101)]
+        elif dim == "insightTrafficSourceType": rows = [["SHORTS", 300], ["YT_SEARCH", 120]]
+        elif dim == "day": rows = [["2026-11-01", 40, 2], ["2026-11-02", 55, 1]]
+        elif dim == "video": rows = [["v1", 500, 61.5]]
+        else: rows = [[float(i + 10) for i in range(len(mets))]]
+        return httpx.Response(200, json={"columnHeaders": hdr, "rows": rows})
+    if u.startswith("https://generativelanguage.googleapis.com"):
+        YTA["gemini"].append(json.loads(req.content)["contents"][0]["parts"][0]["text"])
+        j = {"verdict": "Strong hook, weak middle.", "worked": ["Shorts feed brought 300 views"], "hurt": ["Viewers leave at 40%"],
+             "fixes": ["Cut the intro to 2 seconds", "Add a twist at 35%", "Pin a comment"], "title_ideas": ["Better title"]}
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": json.dumps(j)}]}, "finishReason": "STOP"}]})
     return httpx.Response(404, json={"error": {"message": "unexpected " + u}})
+
+
+YTA = {"mode": "ok", "gemini": []}
 
 
 A.http = lambda: httpx.AsyncClient(transport=httpx.MockTransport(fake))
@@ -711,3 +731,102 @@ def test_studio_overview_all_accounts():
         raw = json.dumps(o)
         assert "tok" not in raw and "yt-acc" not in raw  # no tokens in the reply
         c.post("/api/account/delete", headers=H)
+
+
+def test_studio_video_channel_and_ai_review():
+    A.http = lambda: httpx.AsyncClient(transport=httpx.MockTransport(fake))
+    A.YTA_CACHE.clear(); A.AI_REVIEW_CACHE.clear(); A.AI_REVIEW_HITS.clear(); A.AUTH_HITS.clear(); YTA.update(mode="ok", gemini=[])
+    with client() as c:
+        r, q = google_login(c, "youtube", "ytr-an", back="/studio/")
+        assert "yt-analytics.readonly" in q["scope"][0]
+        cid = c.get("/api/me").json()["connections"][0]["id"]
+        v = c.get("/api/studio/yt/video", params={"cid": cid, "v": "v1aaaaaaaaa"})
+        assert v.status_code == 200, v.text
+        j = v.json()
+        assert j["video"]["short"] is True and j["analytics"]["views"] == 10.0 and len(j["retention"]) == 100
+        assert j["traffic"][0] == ["Shorts feed", 300] and j["analytics_status"] == "ok"
+        assert c.get("/api/studio/yt/video", params={"cid": cid, "v": "bad id"}).status_code == 400
+        ch = c.get("/api/studio/yt/channel", params={"cid": cid, "days": 90}).json()
+        assert ch["days"] == 90 and ch["top"][0]["title"] == "Clip" and ch["daily"][1] == ["2026-11-02", 55, 1]
+        # AI review: POST only with the CSRF header, then cached
+        assert c.post("/api/studio/ai-review", json={"cid": cid, "v": "v1aaaaaaaaa"}).status_code == 403
+        r = c.post("/api/studio/ai-review", headers=H, json={"cid": cid, "v": "v1aaaaaaaaa", "lang": "hi"})
+        assert r.status_code == 200, r.text
+        rv = r.json()["review"]
+        assert rv["verdict"] and len(rv["fixes"]) == 3 and rv["title_ideas"] == ["Better title"]
+        assert "Devanagari" in YTA["gemini"][-1] and "yt-acc" not in YTA["gemini"][-1]  # no token in the prompt
+        n = len(YTA["gemini"])
+        assert c.post("/api/studio/ai-review", headers=H, json={"cid": cid, "v": "v1aaaaaaaaa", "lang": "hi"}).json()["cached"] is True
+        assert len(YTA["gemini"]) == n
+        r = c.post("/api/studio/ai-review", headers=H, json={"cid": cid})
+        assert r.status_code == 200 and r.json()["kind"] == "channel" and r.json()["review"]["title_ideas"] == []
+        # Analytics scope missing: plain stats still work, analytics asks to reconnect
+        A.YTA_CACHE.clear(); YTA["mode"] = "denied"
+        j = c.get("/api/studio/yt/video", params={"cid": cid, "v": "v1aaaaaaaaa"}).json()
+        assert j["analytics_status"] == "reconnect" and j["video"]["views"] == 500
+        YTA["mode"] = "ok"
+        c.post("/api/account/delete", headers=H)
+
+
+def test_studio_other_user_cannot_read_analytics():
+    A.http = lambda: httpx.AsyncClient(transport=httpx.MockTransport(fake))
+    A.YTA_CACHE.clear(); A.AUTH_HITS.clear()
+    with client() as a, client() as b:
+        google_login(a, "youtube", "ytr-owner", back="/studio/")
+        cid = a.get("/api/me").json()["connections"][0]["id"]
+        google_login(b, "youtube", "ytr-intruder", back="/studio/")
+        assert b.get("/api/studio/yt/video", params={"cid": cid, "v": "v1aaaaaaaaa"}).status_code == 404
+        assert b.get("/api/studio/yt/channel", params={"cid": cid}).status_code == 404
+        assert b.post("/api/studio/ai-review", headers=H, json={"cid": cid}).status_code == 404
+        assert b.post(f"/api/connections/{cid}/disconnect", headers=H).status_code == 404
+        assert a.get("/api/studio/yt/channel", params={"cid": cid}).status_code == 200
+        a.post("/api/account/delete", headers=H); b.post("/api/account/delete", headers=H)
+
+
+def test_security_page_sessions_and_headers():
+    A.http = lambda: httpx.AsyncClient(transport=httpx.MockTransport(fake))
+    A.AUTH_HITS.clear()
+    with client() as a, client() as b:
+        assert a.get("/api/security").status_code == 401
+        r, _ = google_login(a, "youtube", "ytr-sec", back="/studio/")
+        assert "max-age=2592000" in r.headers["set-cookie"].lower()
+        google_login(b, "youtube", "ytr-sec", back="/studio/")  # same Google account on a second phone
+        s = a.get("/api/security")
+        assert s.headers["x-frame-options"] == "DENY" and s.headers["x-content-type-options"] == "nosniff" and s.headers["referrer-policy"] == "no-referrer"
+        j = s.json()
+        assert len(j["sessions"]) == 2 and sum(x["current"] for x in j["sessions"]) == 1
+        assert all(x["ip"] is None or x["ip"].endswith(".x") or x["ip"].endswith("::") or x["ip"] == "?" for x in j["sessions"])
+        assert any(e["kind"] == "login" for e in j["events"]) and any(e["kind"] == "connect" for e in j["events"])
+        assert a.post("/api/sessions/signout-others").status_code == 403
+        assert a.post("/api/sessions/signout-others", headers=H).json()["removed"] == 1
+        assert b.get("/api/security").status_code == 401  # the other phone is signed out
+        assert a.get("/api/security").status_code == 200
+        a.post("/api/account/delete", headers=H)
+
+
+def test_session_expires_after_7_days_and_30_max():
+    A.http = lambda: httpx.AsyncClient(transport=httpx.MockTransport(fake))
+    A.AUTH_HITS.clear()
+    with client() as c:
+        google_login(c, "youtube", "ytr-exp", back="/studio/")
+        assert c.get("/api/me").json()["user"]
+        with closing_db() as d, d: d.execute("UPDATE sessions SET expires_at=?", (int(time.time()) - 1,))
+        assert c.get("/api/me").json()["user"] is None
+    with client() as c:
+        google_login(c, "youtube", "ytr-exp2", back="/studio/")
+        with closing_db() as d, d: d.execute("UPDATE sessions SET created_at=?", (int(time.time()) - 31 * 86400,))
+        assert c.get("/api/me").json()["user"] is None
+
+
+def test_login_rate_limit():
+    A.http = lambda: httpx.AsyncClient(transport=httpx.MockTransport(fake))
+    A.AUTH_HITS.clear()
+    with client() as c:
+        codes = [c.get("/api/connect/youtube", params={"back": "/studio/"}).status_code for _ in range(A.AUTH_RATE[0] + 1)]
+        assert codes[:-1] == [303] * A.AUTH_RATE[0] and codes[-1] == 429
+    A.AUTH_HITS.clear()
+
+
+def closing_db():
+    import contextlib
+    return contextlib.closing(A.db())

@@ -10,6 +10,7 @@ uploaded to the platform, and deleted right after.
 import asyncio
 import base64
 import binascii
+import calendar
 import hashlib
 import hmac
 import json
@@ -39,7 +40,8 @@ DB_PATH = ENV("DB_PATH", "/var/lib/toolsaku/toolsaku.db")
 TMP_DIR = ENV("TMP_DIR", "/var/lib/toolsaku/tmp")
 MAX_UPLOAD = int(ENV("MAX_UPLOAD_MB", "200")) * 1024 * 1024
 COOKIE_SECURE = PUBLIC_URL.startswith("https://")
-SESSION_DAYS = 60
+SESSION_DAYS = 7          # signed out after 7 days without use ...
+SESSION_MAX_DAYS = 30     # ... and after 30 days at most, even when used every day
 COOKIE = "tsk_sid"
 _key = ENV("TOKEN_KEY", "")
 FERNET = Fernet(_key.encode()) if _key else None
@@ -49,6 +51,8 @@ GOOGLE_TOKEN = "https://oauth2.googleapis.com/token"
 GOOGLE_REVOKE = "https://oauth2.googleapis.com/revoke"
 YT_SCOPE = "https://www.googleapis.com/auth/youtube.upload"
 YT_READ = "https://www.googleapis.com/auth/youtube.readonly"
+YT_ANALYTICS = "https://www.googleapis.com/auth/yt-analytics.readonly"
+YTA_URL = "https://youtubeanalytics.googleapis.com/v2/reports"
 YT_API = "https://www.googleapis.com/youtube/v3"
 YT_UPLOAD = "https://www.googleapis.com/upload/youtube/v3/videos"
 FB_DIALOG = f"https://www.facebook.com/{GRAPH}/dialog/oauth"
@@ -79,6 +83,8 @@ CREATE TABLE IF NOT EXISTS connections (
   token_enc TEXT, refresh_enc TEXT, expires_at INTEGER, extra TEXT, created_at INTEGER,
   UNIQUE(user_id, provider, account_id));
 CREATE TABLE IF NOT EXISTS deletions (code TEXT PRIMARY KEY, created_at INTEGER);
+CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, kind TEXT NOT NULL, detail TEXT, ip TEXT, at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS events_user ON events(user_id, at);
 """
 
 
@@ -96,6 +102,14 @@ def _init():
     with closing(db()) as c, c:
         c.executescript(SCHEMA)
         c.execute("PRAGMA journal_mode=WAL")
+        have = {r[1] for r in c.execute("PRAGMA table_info(sessions)")}
+        for col in ("created_at INTEGER", "last_seen INTEGER", "ip TEXT", "device TEXT"):
+            if col.split()[0] not in have: c.execute("ALTER TABLE sessions ADD COLUMN " + col)
+        c.execute("DELETE FROM events WHERE at<?", (now() - 90 * 86400,))
+        # Sessions from before the 7-day rule: give them 7 days from now at most.
+        c.execute("UPDATE sessions SET created_at=?, expires_at=MIN(expires_at, ?) WHERE created_at IS NULL", (now(), now() + SESSION_DAYS * 86400))
+    try: os.chmod(DB_PATH, 0o600)  # only the toolsaku service user can read the database
+    except OSError: pass
     # Remove temp videos left behind by a crash.
     for f in os.listdir(TMP_DIR):
         try: os.remove(os.path.join(TMP_DIR, f))
@@ -119,16 +133,29 @@ def now():
 
 
 # ---- Sessions and safety --------------------------------------------------------------
+def _client_ip(req):
+    return req.client.host if req and req.client else "?"
+
+
 def _h(sid):
     return hashlib.sha256(sid.encode()).hexdigest()
 
 
 def current_user(req):
     sid = req.cookies.get(COOKIE)
-    if not sid: return None
+    if not sid or len(sid) > 100: return None
+    t = now()
     with closing(db()) as c:
-        r = c.execute("SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.sid_hash=? AND s.expires_at>?", (_h(sid), now())).fetchone()
-    return dict(r) if r else None
+        r = c.execute("SELECT u.*, s.expires_at AS s_exp, s.created_at AS s_created FROM sessions s JOIN users u ON u.id=s.user_id "
+                      "WHERE s.sid_hash=? AND s.expires_at>?", (_h(sid), t)).fetchone()
+        if r and (r["s_created"] or t) < t - SESSION_MAX_DAYS * 86400:
+            with c: c.execute("DELETE FROM sessions WHERE sid_hash=?", (_h(sid),))
+            return None
+        if r and r["s_exp"] < t + (SESSION_DAYS - 1) * 86400:  # used again: push the 7-day expiry forward (at most once a day)
+            with c: c.execute("UPDATE sessions SET expires_at=?, last_seen=? WHERE sid_hash=?", (t + SESSION_DAYS * 86400, t, _h(sid)))
+    if not r: return None
+    u = dict(r); u.pop("s_exp", None); u.pop("s_created", None)
+    return u
 
 
 def need_user(req):
@@ -144,12 +171,66 @@ def check_post(req):
     if origin and origin.rstrip("/") != PUBLIC_URL: raise HTTPException(403, "bad_origin")
 
 
-def set_session(resp, user_id):
+def mask_ip(ip):
+    """Keep only enough of an IP to recognise a place, never the full address."""
+    ip = str(ip or "")
+    if ":" in ip: return ":".join(ip.split(":")[:3]) + "::"
+    p = ip.split(".")
+    return ".".join(p[:3]) + ".x" if len(p) == 4 else "?"
+
+
+def device_name(ua):
+    ua = str(ua or "")
+    os_ = next((n for k, n in (("Android", "Android"), ("iPhone", "iPhone"), ("iPad", "iPad"), ("Windows", "Windows"), ("Mac OS", "Mac"), ("Linux", "Linux")) if k in ua), "Device")
+    br = next((n for k, n in (("Edg/", "Edge"), ("OPR/", "Opera"), ("SamsungBrowser", "Samsung Internet"), ("Firefox/", "Firefox"), ("Chrome/", "Chrome"), ("Safari/", "Safari")) if k in ua), "Browser")
+    return br + " on " + os_
+
+
+def log_event(user_id, kind, detail="", req=None):
+    try:
+        with closing(db()) as c, c:
+            c.execute("INSERT INTO events (user_id, kind, detail, ip, at) VALUES (?,?,?,?,?)",
+                      (user_id, kind, str(detail or "")[:120], mask_ip(_client_ip(req)) if req else None, now()))
+    except sqlite3.Error:
+        pass
+
+
+def set_session(resp, user_id, req=None):
     sid = secrets.token_urlsafe(32)
+    t = now()
     with closing(db()) as c, c:
-        c.execute("INSERT INTO sessions VALUES (?,?,?)", (_h(sid), user_id, now() + SESSION_DAYS * 86400))
-        c.execute("DELETE FROM sessions WHERE expires_at<?", (now(),))
-    resp.set_cookie(COOKIE, sid, max_age=SESSION_DAYS * 86400, httponly=True, secure=COOKIE_SECURE, samesite="lax", path="/")
+        c.execute("INSERT INTO sessions (sid_hash, user_id, expires_at, created_at, last_seen, ip, device) VALUES (?,?,?,?,?,?,?)",
+                  (_h(sid), user_id, t + SESSION_DAYS * 86400, t, t, mask_ip(_client_ip(req)) if req else None,
+                   device_name(req.headers.get("user-agent")) if req else None))
+        c.execute("DELETE FROM sessions WHERE expires_at<? OR created_at<?", (t, t - SESSION_MAX_DAYS * 86400))
+    resp.set_cookie(COOKIE, sid, max_age=SESSION_MAX_DAYS * 86400, httponly=True, secure=COOKIE_SECURE, samesite="lax", path="/")
+    if req: log_event(user_id, "login", device_name(req.headers.get("user-agent")), req)
+
+
+# Simple per-IP limits for the sign-in and connect pages (stops password-spray style floods and state-table spam).
+AUTH_HITS = {}
+AUTH_RATE = (30, 600)  # 30 per IP per 10 minutes
+
+
+def auth_limit(req):
+    ip, t = _client_ip(req), now()
+    hits = [x for x in AUTH_HITS.get(ip, []) if x > t - AUTH_RATE[1]]
+    if len(hits) >= AUTH_RATE[0]: raise HTTPException(429, "too_many_attempts")
+    hits.append(t); AUTH_HITS[ip] = hits
+    if len(AUTH_HITS) > 5000:
+        for k in [k for k, v in AUTH_HITS.items() if not v or v[-1] < t - AUTH_RATE[1]]: AUTH_HITS.pop(k, None)
+
+
+@app.middleware("http")
+async def security_headers(req: Request, call_next):
+    resp = await call_next(req)
+    h = resp.headers
+    h.setdefault("X-Content-Type-Options", "nosniff")
+    h.setdefault("X-Frame-Options", "DENY")
+    h.setdefault("Referrer-Policy", "no-referrer")
+    h.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    if COOKIE_SECURE: h.setdefault("Strict-Transport-Security", "max-age=31536000")
+    return resp
 
 
 def safe_back(back):
@@ -225,7 +306,7 @@ def me(req: Request):
 # ---- Google login (+ YouTube) ---------------------------------------------------------
 def google_redirect(then, back, login_hint=None):
     if not GOOGLE_CLIENT_ID: return RedirectResponse(with_q(back, account_error="not_configured"), 303)
-    scopes = ["openid", "email", "profile"] + ([YT_SCOPE, YT_READ] if then == "youtube" else [])
+    scopes = ["openid", "email", "profile"] + ([YT_SCOPE, YT_READ, YT_ANALYTICS] if then == "youtube" else [])
     v, ch = pkce()
     st = new_state(kind="google", then=then, back=back, verifier=v)
     q = {"client_id": GOOGLE_CLIENT_ID, "redirect_uri": PUBLIC_URL + "/api/auth/google/callback", "response_type": "code",
@@ -241,6 +322,7 @@ def connect(provider: str, req: Request, back: str = "/"):
     """The only entry point to login: tapping Connect YouTube / Instagram / Facebook."""
     back = safe_back(back)
     if provider not in PROVIDERS: raise HTTPException(404)
+    auth_limit(req)
     u = current_user(req)
     if provider == "youtube" or not u:
         return google_redirect(provider, back, u and u["email"])
@@ -262,6 +344,7 @@ def _id_token_claims(tok):
 
 @app.get("/api/auth/google/callback")
 async def google_cb(req: Request, state: str = "", code: str = "", error: str = ""):
+    auth_limit(req)
     st = take_state(state)
     if not st or st.get("kind") != "google": return RedirectResponse("/?account_error=expired", 303)
     back = safe_back(st.get("back"))
@@ -291,12 +374,13 @@ async def google_cb(req: Request, state: str = "", code: str = "", error: str = 
                 ch = await yt_my_channel(t.get("access_token"))
                 if ch:
                     acc, name = "ch:" + ch["id"], ch["snippet"].get("title") or name
-                    extra = {"channel_id": ch["id"], "email": claims.get("email")}
+                    extra = {"channel_id": ch["id"], "email": claims.get("email"), "analytics": YT_ANALYTICS in granted}
                     with closing(db()) as c, c:  # the same channel saved by an older connect (keyed by Google id) is replaced
                         c.execute("DELETE FROM connections WHERE user_id=? AND provider='youtube' AND account_id=?", (uid, claims["sub"]))
             save_conn(uid, "youtube", acc, name, t.get("access_token"), t.get("refresh_token"),
                       now() + int(t.get("expires_in", 3600)) - 60, extra)
             dest = with_q(back, connected="youtube")
+            log_event(uid, "connect", "YouTube: " + str(name), req)
         else:
             dest = with_q(back, account_error="youtube_not_allowed")
     elif then in ("instagram", "facebook"):
@@ -304,7 +388,7 @@ async def google_cb(req: Request, state: str = "", code: str = "", error: str = 
     else:
         dest = back
     resp = RedirectResponse(dest, 303)
-    if not me_now or me_now["id"] != uid: set_session(resp, uid)
+    if not me_now or me_now["id"] != uid: set_session(resp, uid, req)
     return resp
 
 
@@ -344,6 +428,7 @@ def meta_redirect(provider, back, u):
 
 @app.get("/api/connect/meta/callback")
 async def meta_cb(req: Request, state: str = "", code: str = "", error: str = ""):
+    auth_limit(req)
     st = take_state(state)
     u = current_user(req)
     if not st or st.get("kind") != "meta" or not u or u["id"] != st.get("user_id"): return RedirectResponse("/?account_error=expired", 303)
@@ -376,6 +461,7 @@ async def meta_cb(req: Request, state: str = "", code: str = "", error: str = ""
             n += 1
     if not n:
         return RedirectResponse(with_q(back, account_error="no_pages" if provider == "facebook" or not pages else "no_instagram"), 303)
+    log_event(u["id"], "connect", ("Facebook" if provider == "facebook" else "Instagram") + f": {n} account(s)", req)
     return RedirectResponse(with_q(back, connected=provider), 303)
 
 
@@ -436,6 +522,8 @@ async def disconnect(cid: int, req: Request):
         left = c.execute("SELECT COUNT(*) FROM connections WHERE user_id=? AND provider IN ('instagram','facebook')", (u["id"],)).fetchone()[0]
     await revoke(conn, conn["provider"] != "youtube" and left == 0)
     STUDIO_CACHE.pop(u["id"], None)
+    for k in [k for k in YTA_CACHE if k[0] == cid]: YTA_CACHE.pop(k, None)
+    log_event(u["id"], "disconnect", conn["provider"].title() + ": " + str(conn["account_name"] or ""), req)
     return {"ok": True}
 
 
@@ -462,6 +550,7 @@ async def delete_account(req: Request):
     with closing(db()) as c, c:
         c.execute("DELETE FROM connections WHERE user_id=?", (u["id"],))
         c.execute("DELETE FROM sessions WHERE user_id=?", (u["id"],))
+        c.execute("DELETE FROM events WHERE user_id=?", (u["id"],))
         c.execute("DELETE FROM users WHERE id=?", (u["id"],))
     r = JSONResponse({"ok": True}); r.delete_cookie(COOKIE, path="/")
     return r
@@ -587,6 +676,7 @@ async def post(provider: str, req: Request, connection_id: int = Form(...), file
         os.remove(path); raise HTTPException(400, "empty")
     for k in [k for k, j in JOBS.items() if j["at"] < now() - 3600]: JOBS.pop(k, None)
     jid = secrets.token_urlsafe(12)
+    log_event(u["id"], "post", provider.title() + ": " + str(conn["account_name"] or ""), req)
     JOBS[jid] = {"user": u["id"], "status": "working", "step": "queued", "url": None, "error": None, "at": now()}
     RUNNING[u["id"]] = RUNNING.get(u["id"], 0) + 1
     asyncio.create_task(run_job(jid, conn, path, size, ctype,
@@ -672,6 +762,7 @@ STUDIO_READERS = {"youtube": studio_youtube, "instagram": studio_instagram, "fac
 
 async def studio_one(h, conn):
     base = {"id": conn["id"], "provider": conn["provider"], "name": conn["account_name"]}
+    if conn["provider"] == "youtube": base["analytics"] = bool(json.loads(conn["extra"] or "{}").get("analytics"))
     try:
         return {**base, "status": "ok", **await STUDIO_READERS[conn["provider"]](h, conn)}
     except (Reconnect, HTTPException):
@@ -695,6 +786,285 @@ async def studio_overview(req: Request, fresh: int = 0):
         accounts = await asyncio.gather(*[one(x) for x in conns])
     payload = {"user": {"email": u["email"], "name": u["name"]}, "accounts": accounts, "at": now()}
     STUDIO_CACHE[u["id"]] = (now(), payload)
+    return JSONResponse(payload, headers={"Cache-Control": "no-store"})
+
+
+# ---- Security page: where you're signed in + recent activity ---------------------------
+@app.get("/api/security")
+def security_info(req: Request):
+    u = need_user(req)
+    me_hash = _h(req.cookies.get(COOKIE, ""))
+    with closing(db()) as c:
+        ss = c.execute("SELECT sid_hash, created_at, last_seen, ip, device FROM sessions WHERE user_id=? AND expires_at>? ORDER BY last_seen DESC",
+                       (u["id"], now())).fetchall()
+        ev = c.execute("SELECT kind, detail, ip, at FROM events WHERE user_id=? ORDER BY at DESC, id DESC LIMIT 30", (u["id"],)).fetchall()
+    return JSONResponse({"sessions": [{"current": r["sid_hash"] == me_hash, "device": r["device"] or "Unknown device", "ip": r["ip"],
+                                       "created": r["created_at"], "last_seen": r["last_seen"]} for r in ss],
+                         "events": [dict(r) for r in ev], "session_days": SESSION_DAYS, "max_days": SESSION_MAX_DAYS},
+                        headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/sessions/signout-others")
+def signout_others(req: Request):
+    check_post(req); u = need_user(req)
+    with closing(db()) as c, c:
+        n = c.execute("DELETE FROM sessions WHERE user_id=? AND sid_hash<>?", (u["id"], _h(req.cookies.get(COOKIE, "")))).rowcount
+    log_event(u["id"], "signout_others", f"{n} device(s)", req)
+    return {"ok": True, "removed": n}
+
+
+# ---- Studio: YouTube video + channel analytics and the AI review ----------------------
+# Numbers come from the YouTube Data API (public stats) and the YouTube Analytics API (watch time, retention,
+# traffic sources; needs the yt-analytics.readonly scope, granted when the channel is connected again).
+YTA_CACHE = {}       # (connection id, what) -> (time, payload)
+YTA_TTL = 1800
+AI_REVIEW_CACHE = {}  # (user, connection, what, lang) -> (time, payload)
+AI_REVIEW_TTL = 86400
+AI_REVIEW_DAY = 15    # AI reviews per user per day
+AI_REVIEW_HITS = {}
+VID_RE = re.compile(r"^[\w-]{11}$")
+TRAFFIC_NAMES = {"YT_SEARCH": "YouTube search", "SUBSCRIBER": "Subscriptions feed", "RELATED_VIDEO": "Suggested videos", "BROWSE": "Home and browse",
+                 "SHORTS": "Shorts feed", "EXT_URL": "Other websites", "NO_LINK_OTHER": "Direct or unknown", "PLAYLIST": "Playlists",
+                 "YT_CHANNEL": "Channel page", "NOTIFICATION": "Notifications", "YT_OTHER_PAGE": "Other YouTube pages", "END_SCREEN": "End screens",
+                 "ANNOTATION": "Cards", "HASHTAGS": "Hashtags", "SOUND_PAGE": "Sound pages", "LIVE_REDIRECT": "Live redirects", "CAMPAIGN_CARD": "Campaign cards",
+                 "YT_PLAYLIST_PAGE": "Playlist page", "VIDEO_REMIXES": "Remixes", "IMMERSIVE_LIVE": "Live feed", "PRODUCT_PAGE": "Product pages"}
+
+
+def _iso_dur(s):
+    m = re.fullmatch(r"P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", s or "")
+    if not m: return None
+    d, h, mi, se = (int(x or 0) for x in m.groups())
+    return d * 86400 + h * 3600 + mi * 60 + se
+
+
+def _day(ts):
+    return time.strftime("%Y-%m-%d", time.gmtime(ts))
+
+
+def yt_conn(u, cid):
+    conn = get_conn(u["id"], cid)
+    if not conn or conn["provider"] != "youtube": raise HTTPException(404, "not_connected")
+    return conn
+
+
+def _rows(j):
+    cols = [c["name"] for c in j.get("columnHeaders", [])]
+    return [dict(zip(cols, r)) for r in j.get("rows", []) or []]
+
+
+async def yta(h, tok, **params):
+    """One YouTube Analytics report. Returns rows, or raises Reconnect when the analytics scope is missing."""
+    r = await h.get(YTA_URL, params={"ids": "channel==MINE", **params}, headers={"Authorization": "Bearer " + tok})
+    if r.status_code in (401, 403): raise Reconnect()
+    if r.status_code != 200: raise PostError(_err(r))
+    return _rows(r.json())
+
+
+async def yt_videos(h, tok, ids):
+    out = []
+    for i in range(0, len(ids), 50):
+        j = _ok(await h.get(YT_API + "/videos", params={"part": "snippet,statistics,contentDetails", "id": ",".join(ids[i:i + 50])},
+                            headers={"Authorization": "Bearer " + tok}))
+        out += j.get("items", [])
+    return out
+
+
+def _video_card(x):
+    sn, vs = x.get("snippet", {}), x.get("statistics", {})
+    th = sn.get("thumbnails", {})
+    dur = _iso_dur(x.get("contentDetails", {}).get("duration"))
+    return {"id": x["id"], "title": sn.get("title", ""), "thumb": (th.get("medium") or th.get("default") or {}).get("url"),
+            "url": "https://www.youtube.com/watch?v=" + x["id"], "published": sn.get("publishedAt"), "duration": dur,
+            "short": bool(dur and dur <= 180), "views": int(vs.get("viewCount", 0)), "likes": int(vs.get("likeCount", 0)),
+            "comments": int(vs.get("commentCount", 0)), "tags": len(sn.get("tags") or []), "desc_len": len(sn.get("description") or ""),
+            "description": (sn.get("description") or "")[:600]}
+
+
+async def video_report(conn, vid):
+    key = (conn["id"], "v:" + vid)
+    hit = YTA_CACHE.get(key)
+    if hit and hit[0] > now() - YTA_TTL: return hit[1]
+    tok = await yt_access_token(conn)
+    chan = json.loads(conn["extra"] or "{}").get("channel_id")
+    async with http() as h:
+        items = await yt_videos(h, tok, [vid])
+        if not items: raise HTTPException(404, "video_not_found")
+        x = items[0]
+        if chan and x.get("snippet", {}).get("channelId") not in (None, chan): raise HTTPException(404, "video_not_found")
+        v = _video_card(x)
+        start = (v["published"] or "2005-01-01")[:10]
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", start): start = "2005-01-01"
+        rep = {"video": v, "analytics": None, "retention": [], "traffic": [], "analytics_status": "ok"}
+        try:
+            base = {"startDate": start, "endDate": _day(now()), "filters": "video==" + vid}
+            tot = await yta(h, tok, metrics="views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,subscribersLost,likes,shares,comments", **base)
+            rep["analytics"] = {k: (round(val, 1) if isinstance(val, float) else val) for k, val in (tot[0] if tot else {}).items()}
+            try:
+                ret = await yta(h, tok, metrics="audienceWatchRatio,relativeRetentionPerformance", dimensions="elapsedVideoTimeRatio", **base)
+                rep["retention"] = [[round(r["elapsedVideoTimeRatio"], 2), round(r["audienceWatchRatio"], 3), round(r.get("relativeRetentionPerformance") or 0, 2)] for r in ret]
+            except PostError:
+                pass  # retention isn't available for every video (too few views, some Shorts)
+            src = await yta(h, tok, metrics="views", dimensions="insightTrafficSourceType", sort="-views", **base)
+            rep["traffic"] = [[TRAFFIC_NAMES.get(r["insightTrafficSourceType"], r["insightTrafficSourceType"].replace("_", " ").title()), int(r["views"])] for r in src[:8]]
+        except Reconnect:
+            rep["analytics_status"] = "reconnect"
+        except (PostError, KeyError, TypeError):
+            rep["analytics_status"] = "error"
+    YTA_CACHE[key] = (now(), rep)
+    return rep
+
+
+async def channel_report(conn, days):
+    key = (conn["id"], f"c:{days}")
+    hit = YTA_CACHE.get(key)
+    if hit and hit[0] > now() - YTA_TTL: return hit[1]
+    tok = await yt_access_token(conn)
+    auth = {"Authorization": "Bearer " + tok}
+    async with http() as h:
+        ch = _ok(await h.get(YT_API + "/channels", params={"part": "snippet,statistics,contentDetails", "mine": "true"}, headers=auth))
+        if not ch.get("items"): raise HTTPException(409, "reconnect_youtube")
+        ch = ch["items"][0]
+        uploads = ch.get("contentDetails", {}).get("relatedPlaylists", {}).get("uploads")
+        ids = []
+        if uploads:
+            pl = _ok(await h.get(YT_API + "/playlistItems", params={"part": "contentDetails", "playlistId": uploads, "maxResults": 50}, headers=auth))
+            ids = [i["contentDetails"]["videoId"] for i in pl.get("items", [])]
+        vids = [_video_card(x) for x in await yt_videos(h, tok, ids)] if ids else []
+        rep = {"channel": {"name": ch.get("snippet", {}).get("title"), "subs": int(ch.get("statistics", {}).get("subscriberCount", 0) or 0),
+                           "videos": int(ch.get("statistics", {}).get("videoCount", 0) or 0)},
+               "days": days, "totals": None, "daily": [], "top": [], "analytics_status": "ok"}
+        try:
+            base = {"startDate": _day(now() - days * 86400), "endDate": _day(now())}
+            tot = await yta(h, tok, metrics="views,estimatedMinutesWatched,averageViewDuration,subscribersGained,subscribersLost,likes,shares", **base)
+            rep["totals"] = {k: (round(val, 1) if isinstance(val, float) else val) for k, val in (tot[0] if tot else {}).items()}
+            rep["daily"] = [[r["day"], int(r["views"]), int(r.get("subscribersGained", 0))] for r in
+                            await yta(h, tok, metrics="views,subscribersGained", dimensions="day", sort="day", **base)]
+            top = await yta(h, tok, metrics="views,averageViewPercentage", dimensions="video", sort="-views", maxResults=10, **base)
+            names = {v["id"]: v for v in vids}
+            missing = [r["video"] for r in top if r["video"] not in names]
+            if missing:
+                for x in await yt_videos(h, tok, missing): names[x["id"]] = _video_card(x)
+            rep["top"] = [{"id": r["video"], "title": names.get(r["video"], {}).get("title", r["video"]), "views": int(r["views"]),
+                           "avg_pct": round(r.get("averageViewPercentage") or 0, 1)} for r in top]
+        except Reconnect:
+            rep["analytics_status"] = "reconnect"
+        except (PostError, KeyError, TypeError):
+            rep["analytics_status"] = "error"
+    rep["uploads"] = upload_insights(vids)
+    rep["recent"] = [{k: v[k] for k in ("id", "title", "thumb", "url", "published", "views", "likes", "comments", "duration", "short")} for v in vids[:20]]
+    YTA_CACHE[key] = (now(), rep)
+    return rep
+
+
+def upload_insights(vids):
+    """Best and worst of the last 50 uploads by views per day since upload, and the upload day/hour (IST) that does best."""
+    t, rows = now(), []
+    for v in vids:
+        try: ts = calendar.timegm(time.strptime(v["published"][:19], "%Y-%m-%dT%H:%M:%S"))
+        except (TypeError, ValueError): continue
+        age = max(1.0, (t - ts) / 86400)
+        ist = time.gmtime(ts + 19800)
+        rows.append({"id": v["id"], "title": v["title"], "views": v["views"], "per_day": round(v["views"] / age, 1), "wd": ist.tm_wday, "hr": ist.tm_hour, "short": v["short"]})
+    if not rows: return {"best": [], "worst": [], "best_day": None, "best_hour": None, "count": 0}
+    rs = sorted(rows, key=lambda r: r["per_day"], reverse=True)
+
+    def best(key, minimum=2):
+        g = {}
+        for r in rows: g.setdefault(r[key], []).append(r["per_day"])
+        g = {k: sorted(v)[len(v) // 2] for k, v in g.items() if len(v) >= minimum}
+        return max(g, key=g.get) if g else None
+    hb = best("hr")
+    return {"best": rs[:3], "worst": rs[-3:][::-1] if len(rs) > 3 else [], "count": len(rows),
+            "best_day": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][best("wd")] if best("wd") is not None else None,
+            "best_hour": hb, "shorts": sum(r["short"] for r in rows)}
+
+
+def _cid(v):
+    try: return int(v)
+    except (TypeError, ValueError): raise HTTPException(400, "bad_account")
+
+
+@app.get("/api/studio/yt/video")
+async def studio_video(req: Request, cid: str = "", v: str = ""):
+    u = need_user(req)
+    if not VID_RE.match(v or ""): raise HTTPException(400, "bad_video")
+    return JSONResponse(await video_report(yt_conn(u, _cid(cid)), v), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/studio/yt/channel")
+async def studio_channel(req: Request, cid: str = "", days: int = 28):
+    u = need_user(req)
+    days = 90 if days >= 90 else 28
+    return JSONResponse(await channel_report(yt_conn(u, _cid(cid)), days), headers={"Cache-Control": "no-store"})
+
+
+REVIEW_SCHEMA = {"type": "OBJECT", "properties": {
+    "verdict": {"type": "STRING"},
+    "worked": {"type": "ARRAY", "items": {"type": "STRING"}},
+    "hurt": {"type": "ARRAY", "items": {"type": "STRING"}},
+    "fixes": {"type": "ARRAY", "items": {"type": "STRING"}},
+    "title_ideas": {"type": "ARRAY", "items": {"type": "STRING"}}},
+    "required": ["verdict", "worked", "hurt", "fixes"]}
+
+
+def review_prompt(kind, data, lang):
+    tongue = ("Write every line in simple Hindi (Devanagari), keeping YouTube words like Shorts, CTR, hook in English."
+              if lang == "hi" else "Write in simple, friendly English for an Indian creator.")
+    what = ("one YouTube video. Judge its title, length, description, how long people watched (retention curve: [position 0-1, share still watching, "
+            "vs similar videos where 1 = average]), where views came from, and engagement." if kind == "video" else
+            "a YouTube channel's recent period and its last uploads. Find patterns: which topics, lengths, titles and upload times do best or worst, "
+            "and what the creator should change next.")
+    return (f"You are a YouTube growth coach. Review {what}\n{tongue}\n"
+            "Rules: be specific and use the numbers given (say the exact drop-off point or percentage). No made-up numbers, no generic tips. "
+            "verdict: one sentence. worked: 2-4 points. hurt: 2-4 points. fixes: 3-5 concrete actions for the next upload. "
+            "title_ideas: up to 3 better titles (only for a single video). Each point under 160 characters. No emojis.\n\n"
+            "DATA (JSON):\n" + json.dumps(data, ensure_ascii=False)[:24000])
+
+
+def _clean_review(out):
+    def lst(k, n): return [str(x).strip()[:200] for x in (out.get(k) or []) if str(x).strip()][:n]
+    return {"verdict": str(out.get("verdict") or "").strip()[:240], "worked": lst("worked", 4), "hurt": lst("hurt", 4),
+            "fixes": lst("fixes", 5), "title_ideas": lst("title_ideas", 3)}
+
+
+@app.post("/api/studio/ai-review")
+async def studio_ai_review(req: Request):
+    check_post(req); u = need_user(req)
+    try: body = await req.json()
+    except ValueError: body = None
+    if not isinstance(body, dict): raise HTTPException(400, "bad_request")
+    conn = yt_conn(u, _cid(body.get("cid")))
+    vid, lang = str(body.get("v") or ""), "hi" if body.get("lang") == "hi" else "en"
+    kind = "video" if vid else "channel"
+    if kind == "video" and not VID_RE.match(vid): raise HTTPException(400, "bad_video")
+    key = (u["id"], conn["id"], vid or "channel", lang)
+    hit = AI_REVIEW_CACHE.get(key)
+    if hit and hit[0] > now() - AI_REVIEW_TTL: return JSONResponse({**hit[1], "cached": True}, headers={"Cache-Control": "no-store"})
+    if not GEMINI_API_KEY: raise HTTPException(503, "ai_not_configured")
+    day = _day(now())
+    hits = AI_REVIEW_HITS.get((u["id"], day), 0)
+    if hits >= AI_REVIEW_DAY: raise HTTPException(429, "ai_daily_limit")
+    if kind == "video":
+        r = await video_report(conn, vid)
+        data = {"video": {k: r["video"][k] for k in ("title", "published", "duration", "short", "views", "likes", "comments", "tags", "desc_len", "description")},
+                "analytics": r["analytics"], "retention": r["retention"][::4], "traffic": r["traffic"]}
+    else:
+        r = await channel_report(conn, 28)
+        data = {"channel": r["channel"], "last_28_days": r["totals"], "top_videos_28d": r["top"], "upload_insights": r["uploads"],
+                "recent_uploads": [{k: x[k] for k in ("title", "published", "views", "likes", "comments", "duration", "short")} for x in r["recent"]]}
+    AI_REVIEW_HITS[(u["id"], day)] = hits + 1
+    for k in [k for k in AI_REVIEW_HITS if k[1] != day]: AI_REVIEW_HITS.pop(k, None)
+    try:
+        out = _clean_review(await gemini_json(review_prompt(kind, data, lang), REVIEW_SCHEMA, timeout=90, max_tokens=4096, temperature=0.5))
+    except SMError as e:
+        AI_REVIEW_HITS[(u["id"], day)] = hits  # a failed call doesn't use up the day's reviews
+        raise HTTPException(e.status, e.msg)
+    if not out["verdict"] and not out["fixes"]: raise HTTPException(502, "ai_empty")
+    if kind == "channel": out["title_ideas"] = []
+    payload = {"review": out, "kind": kind, "at": now(), "left": AI_REVIEW_DAY - hits - 1}
+    AI_REVIEW_CACHE[key] = (now(), payload)
+    if len(AI_REVIEW_CACHE) > 2000:
+        for k in [k for k, v in AI_REVIEW_CACHE.items() if v[0] < now() - AI_REVIEW_TTL]: AI_REVIEW_CACHE.pop(k, None)
     return JSONResponse(payload, headers={"Cache-Control": "no-store"})
 
 
@@ -1274,8 +1644,6 @@ def finish_moments(raw, rows, count, dur, vid):
     return out
 
 
-def _client_ip(req):
-    return req.client.host if req.client else "?"
 
 
 @app.post("/api/stream-moments")

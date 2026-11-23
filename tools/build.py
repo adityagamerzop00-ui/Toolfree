@@ -16,6 +16,7 @@ import re
 import json
 import os
 import hashlib
+import base64
 
 # ---- Settings -------------------------------------------------------------------------
 BASE_URL = "https://toolsak.online"  # the live domain; change and re-run if it ever moves
@@ -153,7 +154,18 @@ def faq_ld(items):
             "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in items]}
 
 
-def head(title, desc, canonical, root, extra="", robots=None, base_script="", img="", lang="en", alts=None, html_attrs=""):
+THEME_JS = 'try{if(localStorage.getItem("sugoi-theme")==="light")document.documentElement.setAttribute("data-theme","light")}catch(e){}'
+
+
+def private_csp():
+    """Strict rules for private pages (Studio): only our own scripts and API, no trackers or ads, never framed."""
+    h = base64.b64encode(hashlib.sha256(THEME_JS.encode()).digest()).decode()
+    return ("default-src 'self'; script-src 'self' 'sha256-" + h + "'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data: https:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; "
+            "form-action 'self'; frame-src 'none'; worker-src 'self'; manifest-src 'self'")
+
+
+def head(title, desc, canonical, root, extra="", robots=None, base_script="", img="", lang="en", alts=None, html_attrs="", private=False):
     home_link = root or "./"
     img = img or og_image("")
     alt_tags = "".join(f'\n    <link rel="alternate" hreflang="{h}" href="{e(u)}" />' for h, u in (alts or []))
@@ -163,16 +175,21 @@ def head(title, desc, canonical, root, extra="", robots=None, base_script="", im
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="{e(title)}" />
     <meta name="twitter:image" content="{e(img)}" />''' if img else "")
+    track = "" if private else """<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-589GRCVP"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+</script>
+"""
+    ads = "" if private else """<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6381563330331265"
+     crossorigin="anonymous"></script>"""
+    csp = (f'\n    <meta http-equiv="Content-Security-Policy" content="{private_csp()}" />\n    <meta name="referrer" content="no-referrer" />'
+           if private else "")
     return f"""<!doctype html>
 <html lang="{lang}" data-theme="dark"{html_attrs}>
   <head>
-<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-589GRCVP"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){{dataLayer.push(arguments);}}
-  gtag('js', new Date());
-</script>
-    <meta charset="utf-8" />
+{track}    <meta charset="utf-8" />{csp}
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     {base_script}<title>{e(title)}</title>
     <meta name="description" content="{e(desc)}" />
@@ -190,9 +207,8 @@ def head(title, desc, canonical, root, extra="", robots=None, base_script="", im
     <link rel="icon" href="{root}favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="{root}assets/css/base.css?v={VER}" />
     <link rel="stylesheet" href="{root}assets/css/site.css?v={VER}" />
-    <script>try{{if(localStorage.getItem("sugoi-theme")==="light")document.documentElement.setAttribute("data-theme","light")}}catch(e){{}}</script>
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6381563330331265"
-     crossorigin="anonymous"></script>
+    <script>{THEME_JS}</script>
+    {ads}
     {extra}
   </head>"""
 
@@ -226,12 +242,12 @@ def shell_top(root):
       <main class="x-view" id="x-view">"""
 
 
-def shell_bottom(root, scripts):
+def shell_bottom(root, scripts, private=False):
     home_link = root or "./"
     logo = f'<a class="x-logo" href="{home_link}" aria-label="Toolsaku home"><span data-logo></span><span class="x-wm">Toolsaku<small class="x-tag">作 · <span data-i18n="logo.tag">means create</span></small></span></a>'
     js = ["i18n.js", "i18n-tools.js", "routes.js", "core.js"] + scripts + ["ui-fx.js", "account.js"]
     return f"""</main>
-      <div class="ad-slot" data-slot="above-footer">Advertisement</div>
+      {"" if private else '<div class="ad-slot" data-slot="above-footer">Advertisement</div>'}
       <footer class="x-foot">
         <div class="x-wrap">
           <div class="x-fgrid">
@@ -505,8 +521,8 @@ def studio_page():
     body = """
         <div class="x-page"><div class="x-wrap x-body"><div id="studio" class="sx" aria-live="polite"></div></div></div>
       """
-    return (head(f"Studio | {SITE_NAME}", "Your YouTube, Instagram and Facebook accounts in one dashboard.", "", root, robots="noindex, nofollow") +
-            f'\n  <body data-page="studio" data-root="{root}">' + shell_top(root) + body + shell_bottom(root, ["studio.js"]))
+    return (head(f"Studio | {SITE_NAME}", "Your YouTube, Instagram and Facebook accounts in one dashboard.", "", root, robots="noindex, nofollow", private=True) +
+            f'\n  <body data-page="studio" data-root="{root}">' + shell_top(root) + body + shell_bottom(root, ["studio.js"], private=True))
 
 
 def main():
