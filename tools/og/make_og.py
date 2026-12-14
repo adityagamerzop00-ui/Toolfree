@@ -3,10 +3,10 @@
 plus assets/og/home.jpg. tools/build.py adds the meta tags for every image that exists.
 
 Dev-only (not needed by build.py): pip install playwright && python3 -m playwright install chromium
-Run from the repo root:  python3 tools/og/make_og.py      (re-run when a tool's name or description changes)
+Run from the repo root:  python3 tools/og/make_og.py [slug ...]   (re-run when a tool's name or description changes; slugs limit it to those images)
 Font: Inter (SIL Open Font License), tools/og/inter-latin.woff2.
 """
-import asyncio, base64, html, json, os
+import asyncio, base64, html, json, os, sys
 from playwright.async_api import async_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -60,6 +60,8 @@ async def main():
     os.makedirs(OUT, exist_ok=True)
     jobs = [("home", page(f"{len(TOOLS)} free online tools", "Images, PDFs, videos, calculators and creator tools that run right in your browser.", "home", "grid", "Toolsaku"))]
     jobs += [(t["slug"], page(t["name"], t["description"], t["category"], t["icon"], SITE["cats"][t["category"]]["title"])) for t in TOOLS]
+    only = set(sys.argv[1:])  # optional: slugs to (re)make, e.g. home pdf-to-word
+    if only: jobs = [j for j in jobs if j[0] in only]
     async with async_playwright() as p:
         b = await p.chromium.launch()
         pg = await b.new_page(viewport={"width": 1200, "height": 630})

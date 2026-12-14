@@ -7,7 +7,7 @@
   "category": "image",
   "icon": "resize",
   "description": "Resize any image to exact pixels, a percentage or a social media preset.",
-  "meta_description": "Resize JPG, PNG or WEBP images to exact pixels, a percentage or presets like Instagram post and YouTube thumbnail. Free, and your photo never leaves your device.",
+  "meta_description": "Resize JPG, PNG or WEBP images to exact pixels, a percentage or presets like Instagram post and YouTube thumbnail. Free; your photo never leaves your device.",
   "steps": [
    "Add a JPG, PNG or WEBP image (up to 20 MB).",
    "Type a width and height, scale by a percentage, or tap a preset such as Instagram Story or Passport.",
@@ -317,7 +317,7 @@
   "faq": [
    [
     "Can it remove the background?",
-    "Background removal isn't included yet — free browser-only options are too heavy for phones. It's planned for a later version."
+    "Use the Background Remover: it cuts out the subject with AI in your browser and saves a transparent PNG or adds a colour background."
    ],
    [
     "Why choose PNG instead of JPG?",
@@ -337,6 +337,216 @@
   "privacy": "file"
  },
  {
+  "id": "background-remover",
+  "slug": "background-remover",
+  "name": "Background Remover",
+  "title_name": "Background Remover",
+  "category": "image",
+  "icon": "layers",
+  "seo_title": "Remove Background from Image – Free AI",
+  "h1": "Background Remover",
+  "description": "Remove the background from any photo with AI, then save a transparent PNG or add a colour.",
+  "meta_description": "Remove image backgrounds free with AI in your browser. Full-resolution transparent PNG or a white or colour background. No sign-up, no limits, no upload.",
+  "steps": [
+   "Add a JPG, PNG or WEBP photo, up to 25 MB.",
+   "Wait while the AI model loads (first time only) and removes the background.",
+   "Keep it transparent or pick White, Black, Blue or any colour.",
+   "Download the PNG, or a JPG when you've added a background."
+  ],
+  "about": "Background Remover uses an AI segmentation model (IS-Net, run by the open-source @imgly/background-removal library) directly in your browser to find the person, pet or product in your photo and cut it out. The result keeps your photo's full resolution and is saved as a transparent PNG, or with a solid white or colour background for passport photos, product listings and profile pictures. The model downloads once and your browser reuses it, so later photos are faster. Your photo is never uploaded.",
+  "faq": [
+   [
+    "Is the background remover really free?",
+    "Yes. It's free and unlimited, with no sign-up, no credits and no watermark."
+   ],
+   [
+    "Is my photo uploaded to a server?",
+    "No. The AI runs inside your browser on your own device. Only the AI model itself is downloaded the first time you use the tool."
+   ],
+   [
+    "Will I get full resolution?",
+    "Yes. The cut-out is the same width and height as your original photo, not a small preview."
+   ],
+   [
+    "How big is the AI download?",
+    "About 44 MB for Fast and 88 MB for Best. It downloads once and is then cached by your browser, so use Wi-Fi the first time."
+   ],
+   [
+    "Which photos work best?",
+    "Photos with a clear subject: people, pets, products, cars and logos. Busy scenes or subjects that blend into the background can leave rough edges; Best quality handles hair and fur better."
+   ],
+   [
+    "How do I make a white background for a passport or product photo?",
+    "Remove the background, tap White, then download the JPG or PNG. Use Image Resizer or Image Cropper afterwards for the exact size."
+   ],
+   [
+    "Does it work on phones?",
+    "Yes, in modern Chrome, Safari and Edge. On older phones a large photo can take up to a minute."
+   ]
+  ],
+  "related": [
+   "photo-editor",
+   "image-cropper",
+   "image-resizer",
+   "image-converter"
+  ],
+  "privacy": "file-cdn",
+  "guide": [
+   [
+    "How to remove a background",
+    "Add a photo and the background is removed automatically. Tap Show original to compare, choose a background colour if you want one, then download."
+   ],
+   [
+    "Fast or Best?",
+    "Fast uses a smaller 44 MB model that's quick on phones and fine for most photos. Best uses an 88 MB model with finer edges around hair, fur and fingers."
+   ],
+   [
+    "Private by design",
+    "Most background removers upload your photo to their servers. Here the AI model runs on your device, so selfies, ID photos and product shots stay with you."
+   ]
+  ]
+ },
+ {
+  "id": "heic-to-jpg",
+  "slug": "heic-to-jpg",
+  "name": "HEIC to JPG",
+  "title_name": "HEIC to JPG",
+  "category": "image",
+  "icon": "convert",
+  "seo_title": "HEIC to JPG Converter – Batch, Free, No Upload",
+  "h1": "HEIC to JPG Converter",
+  "description": "Convert iPhone HEIC and HEIF photos to JPG or PNG in a batch, and download them all as a ZIP.",
+  "meta_description": "Convert iPhone HEIC and HEIF photos to JPG or PNG free, many at once, with a quality slider and one ZIP download. No sign-up, no limits, never uploaded.",
+  "steps": [
+   "Add one or more HEIC or HEIF photos from your iPhone, iPad or Mac.",
+   "Choose JPG or PNG, and set the JPG quality.",
+   "Tap Convert and watch each photo convert.",
+   "Save photos one by one, or tap Download all (ZIP)."
+  ],
+  "about": "iPhones save photos as HEIC, a format many websites, Windows PCs and Android apps can't open. HEIC to JPG converts them in your browser: Safari decodes HEIC natively, and other browsers use libheif compiled to WebAssembly. Choose JPG for small files that open everywhere, or PNG for lossless copies, convert a whole batch at once and download a single ZIP. Your photos are never uploaded.",
+  "faq": [
+   [
+    "Is HEIC to JPG free?",
+    "Yes. It's free with no sign-up, no watermark and no limit on the number of photos."
+   ],
+   [
+    "Are my photos uploaded?",
+    "No. They're converted on your device inside your browser. Only the open-source HEIC decoder is downloaded when needed."
+   ],
+   [
+    "Can I convert many HEIC files at once?",
+    "Yes. Add as many as you like; they're converted one after another and you can download them all as one ZIP."
+   ],
+   [
+    "What JPG quality should I pick?",
+    "90 looks the same as the original for almost every photo. Use 75–80 for smaller files to share or upload."
+   ],
+   [
+    "JPG or PNG?",
+    "JPG is small and opens everywhere. PNG is lossless but usually 5–10 times bigger, so pick it only when you need to edit without any loss."
+   ],
+   [
+    "Is location and camera data kept?",
+    "No. The converted JPG or PNG doesn't include the original photo's EXIF data such as GPS location, which is safer for sharing."
+   ],
+   [
+    "How do I stop my iPhone saving HEIC?",
+    "Go to Settings › Camera › Formats and choose Most Compatible. New photos will then be saved as JPG."
+   ]
+  ],
+  "related": [
+   "image-converter",
+   "image-compressor",
+   "image-resizer",
+   "images-to-pdf"
+  ],
+  "privacy": "file-cdn",
+  "guide": [
+   [
+    "How to convert HEIC to JPG",
+    "Add your HEIC photos, keep JPG selected and tap Convert. Save each photo, or download them all as a ZIP."
+   ],
+   [
+    "Why HEIC photos won't open",
+    "HEIC (High Efficiency Image Container) saves space on iPhones, but many Windows apps, websites and government portals only accept JPG or PNG. Converting fixes upload errors."
+   ],
+   [
+    "Private by design",
+    "Converters that upload your photos can see them. Here everything happens in your browser, so personal photos stay on your device."
+   ]
+  ]
+ },
+ {
+  "id": "image-to-pixel-art",
+  "slug": "image-to-pixel-art",
+  "name": "Image to Pixel Art",
+  "title_name": "Image to Pixel Art",
+  "category": "image",
+  "icon": "grid",
+  "seo_title": "Image to Pixel Art Maker – Free 8-bit Photo",
+  "h1": "Image to Pixel Art Maker",
+  "description": "Turn any photo into retro pixel art with Game Boy, NES, PICO-8 and other palettes.",
+  "meta_description": "Turn photos into 8-bit pixel art free: Game Boy, NES, C64, PICO-8, pastel and cyberpunk palettes, dithering, outline and CRT effects. No sign-up, no upload.",
+  "steps": [
+   "Drop in or paste a photo.",
+   "Tap a quick look, or set the pixel size and pick a palette such as Game Boy, NES or PICO-8.",
+   "Add dithering, a dark outline, grid lines or a CRT glow if you like.",
+   "Choose the download size and tap Download PNG."
+  ],
+  "about": "Image to Pixel Art turns selfies, pets, landscapes and logos into 8-bit style art. The photo is shrunk into a grid of blocks, every block is matched to a retro palette (Game Boy, NES / Famicom, Commodore 64, PICO-8, pastel, cyberpunk or grayscale), and the result is scaled back up with crisp, hard-edged pixels. Floyd–Steinberg or ordered dithering adds classic shading, the outline makes sprites pop, and the CRT effect adds scanlines and glow. Everything updates live in your browser and your photo is never uploaded.",
+  "faq": [
+   [
+    "Is the pixel art maker free?",
+    "Yes. It's free with no sign-up, no watermark and no limits."
+   ],
+   [
+    "Is my photo uploaded?",
+    "No. The pixel art is drawn on your device in your browser, so your photo never leaves it."
+   ],
+   [
+    "What does pixel size do?",
+    "It sets how big each block is. Small values keep more detail; large values give chunky, classic 8-bit art."
+   ],
+   [
+    "What is dithering?",
+    "Dithering mixes palette colours in small patterns to fake extra shades. Floyd–Steinberg looks smooth; Ordered gives the cross-hatched look of old consoles and PCs."
+   ],
+   [
+    "Which palette should I use?",
+    "Game Boy for the green handheld look, NES or PICO-8 for colourful game art, C64 for retro computers, Pastel for cute stickers and Cyberpunk for neon. Original keeps your photo's own colours."
+   ],
+   [
+    "What size is the download?",
+    "By default about the size of your original photo with sharp pixels. Pick 1× for a tiny sprite (one pixel per block) to use in games, or 4×–16× for a fixed scale."
+   ],
+   [
+    "Is transparency kept?",
+    "Yes. Transparent areas of a PNG stay transparent, so you can make sprites and stickers."
+   ]
+  ],
+  "related": [
+   "photo-editor",
+   "background-remover",
+   "image-resizer",
+   "image-cropper"
+  ],
+  "privacy": "file",
+  "guide": [
+   [
+    "How to make pixel art from a photo",
+    "Add a photo and tap a quick look such as 8-bit hero or Game Boy. Fine-tune the pixel size and palette, then download the PNG."
+   ],
+   [
+    "Tips for great pixel art",
+    "Photos with one clear subject work best. Remove the background first for a sprite, use a pixel size of 8–14 for faces, and turn on Dark outline for a cartoon look."
+   ],
+   [
+    "Share it",
+    "Pixel-art profile pictures, YouTube thumbnails and Instagram posts stand out. Try 🎲 Surprise me for random looks."
+   ]
+  ]
+ },
+ {
   "id": "long-to-shorts",
   "slug": "long-video-to-shorts",
   "name": "Long Video to Shorts",
@@ -346,7 +556,7 @@
   "embed": "clipper",
   "privacy": "clipper",
   "description": "Turn one long video into vertical 30–60 second Shorts and Reels with captions, hook titles and music.",
-  "meta_description": "Cut a long video or stream into vertical YouTube Shorts and Instagram Reels: hype-spot finder, optional AI mode that keeps only real highlights, auto captions in Hindi and English, hook titles and a post kit. Free, no watermark.",
+  "meta_description": "Cut a long video or stream into vertical Shorts and Reels: hype-spot finder, optional AI highlights, Hindi and English captions and hook titles. Free.",
   "steps": [
    "Upload your video.",
    "Pick 30 s or 60 s.",
@@ -451,7 +661,7 @@
   "category": "video",
   "icon": "crop",
   "description": "Crop the frame of a video to any shape, right in your browser.",
-  "meta_description": "Crop the frame of a video to Free, 1:1, 9:16, 16:9 or 4:5 by dragging a box, at full resolution. Handy for Instagram and TikTok. Your video stays on your device.",
+  "meta_description": "Crop a video to Free, 1:1, 9:16, 16:9 or 4:5 by dragging a box, at full resolution. Handy for Instagram and TikTok. Your video stays on your device.",
   "steps": [
    "Add one MP4, MOV, WEBM or MKV video, up to 500 MB.",
    "Pick a ratio, then drag the box and its corners over the area to keep.",
@@ -551,7 +761,7 @@
   "category": "video",
   "icon": "compress",
   "description": "Make a video file smaller, right in your browser.",
-  "meta_description": "Compress MP4, 4K and phone videos online for free. Change video size with Light, Medium (720p) or Strong (480p) and compare sizes before you download. No upload, no sign-up.",
+  "meta_description": "Compress MP4, 4K and phone videos free. Light, Medium (720p) or Strong (480p), and compare sizes before you download. No upload, no sign-up.",
   "steps": [
    "Add one MP4, MOV, WEBM or MKV video, up to 500 MB.",
    "Choose Light, Medium or Strong compression and tap Compress video.",
@@ -605,7 +815,7 @@
     "The video is compressed inside your browser using your device's own encoder. Nothing is uploaded, so it's safe for personal and family videos."
    ]
   ],
-  "seo_title": "Video Compressor Online Free – Compress MP4 & 4K Video",
+  "seo_title": "Video Compressor – Compress MP4 & 4K Free",
   "h1": "Free Online Video Compressor"
  },
  {
@@ -706,7 +916,8 @@
     "Use thumbnails the right way",
     "Thumbnails are handy for studying what gets clicks in your niche, for presentations, or for saving your own uploads. If you want to reuse someone else's thumbnail, ask the creator first."
    ]
-  ]
+  ],
+  "seo_title": "YouTube Thumbnail Downloader – HD, Free"
  },
  {
   "id": "stream-moment-finder",
@@ -770,7 +981,8 @@
     "Credit the streamer, get permission",
     "Clip channels grow when streamers like them. Ask the streamer before posting, put their channel name in the title or caption, and link the original stream. Treat the AI picks as a shortlist: watch each moment before you post, because the AI only reads chat, captions and replay data."
    ]
-  ]
+  ],
+  "seo_title": "AI Stream Moment Finder for YouTube Lives"
  },
  {
   "id": "movie-story-narrator",
@@ -781,7 +993,7 @@
   "icon": "play",
   "privacy": "narrator",
   "description": "Turn a movie or series clip into a Short with an AI story voiceover in Hindi, captions and a hook title.",
-  "meta_description": "Make movie recap Shorts: AI watches your clip, writes a first-person story with a strong hook and cliffhangers, reads it in a Hindi AI voice and adds captions, a hook title and a dark teal look. Free with your own Gemini key.",
+  "meta_description": "Make movie recap Shorts: AI writes a story with a strong hook, reads it in a Hindi AI voice and adds captions and a hook title. Free with your own Gemini key.",
   "steps": [
    "Save your free Gemini key from Google AI Studio (one time).",
    "Pick a movie or series clip, the start time and the Short length.",
@@ -825,7 +1037,8 @@
    "video-trimmer",
    "youtube-title-generator",
    "hashtag-suggestions"
-  ]
+  ],
+  "seo_title": "Movie Story Narrator – AI Hindi Recap Voiceover"
  },
  {
   "id": "merge-pdf",
@@ -1027,7 +1240,7 @@
   ],
   "privacy": "file-cdn",
   "i18n_key": "pdf-page-organizer",
-  "seo_title": "Free PDF Organizer – Reorder, Rotate & Delete PDF Pages",
+  "seo_title": "PDF Organizer – Reorder, Rotate & Delete Pages",
   "h1": "Free PDF Organizer"
  },
  {
@@ -1066,6 +1279,142 @@
    "image-converter"
   ],
   "privacy": "file-cdn"
+ },
+ {
+  "id": "pdf-to-word",
+  "slug": "pdf-to-word",
+  "name": "PDF to Word",
+  "title_name": "PDF to Word",
+  "category": "pdf",
+  "icon": "convert",
+  "seo_title": "PDF to Word Converter – Free, No Upload",
+  "h1": "PDF to Word Converter",
+  "description": "Convert a PDF into an editable Word document (.docx) with headings, paragraphs and images.",
+  "meta_description": "Convert PDF to an editable Word .docx free. Keeps headings, paragraphs, bold text and images. No sign-up, no limits, and your PDF never leaves your device.",
+  "steps": [
+   "Add a PDF, up to 50 MB.",
+   "Choose whether to include images, keep each PDF page on its own page, and keep the PDF's line breaks.",
+   "Tap Convert to Word and watch each page being read.",
+   "Download the .docx and open it in Word, Google Docs or WPS."
+  ],
+  "about": "PDF to Word reads the text of every page with its position, size and font, rebuilds the lines into paragraphs, turns larger text into real Word headings, keeps bold and italic, and places the PDF's pictures where they appear. The result is a normal .docx you can edit in Microsoft Word, Google Docs, LibreOffice or WPS Office. Everything happens in your browser, so contracts, resumes and bank statements are never uploaded to a server.",
+  "faq": [
+   [
+    "Is this PDF to Word converter free?",
+    "Yes. It's free with no sign-up, no watermark, no page limit and no daily limit."
+   ],
+   [
+    "Are my PDF files uploaded?",
+    "No. The PDF is opened and converted inside your browser and the Word file is made on your device. Only the open-source PDF engine is downloaded when the tool opens."
+   ],
+   [
+    "Will the formatting stay exactly the same?",
+    "Text, paragraphs, headings, bold and italic, page size and images are kept. Complex layouts such as multi-column pages, text boxes and tables come through as plain paragraphs, so you may need to tidy them in Word."
+   ],
+   [
+    "Can it convert scanned PDFs?",
+    "A scanned PDF is a picture of text, so there is no text to extract. Those pages are added to the Word file as images. To edit the words you would need OCR, which this tool doesn't do yet."
+   ],
+   [
+    "Does it work with Hindi and other languages?",
+    "Yes, as long as the PDF has real text (not a scan). Some PDFs made with old Hindi fonts store text in a custom encoding and may come out garbled; Unicode PDFs convert cleanly."
+   ],
+   [
+    "Which apps can open the .docx?",
+    "Microsoft Word 2007 or newer, Google Docs, LibreOffice, Apple Pages and WPS Office on phone or computer."
+   ],
+   [
+    "Can I convert a password-protected PDF?",
+    "No. Remove the password in your PDF reader first, then add the file again."
+   ]
+  ],
+  "related": [
+   "word-to-pdf",
+   "pdf-to-images",
+   "compress-pdf",
+   "merge-pdf"
+  ],
+  "privacy": "file-cdn",
+  "guide": [
+   [
+    "How to convert a PDF to Word",
+    "Add your PDF, keep Include images ticked if you want the pictures, and tap Convert to Word. Each page is read in turn and the .docx downloads in seconds for most documents."
+   ],
+   [
+    "Getting the cleanest result",
+    "Leave Keep the PDF's line breaks off for normal documents: lines are rejoined into flowing paragraphs, so editing doesn't leave ragged lines. Turn it on for poems, addresses or forms where every line break matters."
+   ],
+   [
+    "Private by design",
+    "Many online converters upload your file to their servers. Toolsaku never does: the PDF is read in your browser and the Word file is written on your device."
+   ]
+  ]
+ },
+ {
+  "id": "word-to-pdf",
+  "slug": "word-to-pdf",
+  "name": "Word to PDF",
+  "title_name": "Word to PDF",
+  "category": "pdf",
+  "icon": "file",
+  "seo_title": "Word to PDF Converter – Free, No Upload",
+  "h1": "Word to PDF Converter",
+  "description": "Turn a Word document (.docx) into a PDF with its headings, lists, tables and pictures.",
+  "meta_description": "Convert Word .docx to PDF free in your browser. Keeps headings, lists, tables and pictures on A4 or Letter pages. No sign-up, no upload, no watermark.",
+  "steps": [
+   "Add a Word .docx file, up to 30 MB.",
+   "Check the preview, then choose A4 or US Letter, portrait or landscape, and the margins.",
+   "Tap Convert to PDF.",
+   "Download the PDF."
+  ],
+  "about": "Word to PDF reads your .docx with the open-source mammoth library, which keeps headings, paragraphs, bold and italic text, lists, tables, links and pictures, then lays the document out on A4 or US Letter pages and saves it as a PDF. It works for resumes, assignments, letters and reports. Pages are drawn as sharp images, so the PDF looks the same everywhere but its text can't be selected. Your document never leaves your device.",
+  "faq": [
+   [
+    "Is Word to PDF free?",
+    "Yes. It's free with no sign-up, no watermark and no limit on how many files you convert."
+   ],
+   [
+    "Is my document uploaded?",
+    "No. The .docx is read and the PDF is made in your browser. Only the open-source conversion engine is downloaded when you use the tool."
+   ],
+   [
+    "Can I convert old .doc files?",
+    "Not directly. Open the .doc in Word, Google Docs or LibreOffice and save it as .docx, then add it here."
+   ],
+   [
+    "Can I select or copy text in the PDF?",
+    "No. Pages are drawn as high-resolution images so fonts and languages look right on every device. If you need selectable text, use Word's own Save as PDF."
+   ],
+   [
+    "Why does my layout look a little different?",
+    "The converter keeps the content and structure: headings, lists, tables and pictures. Floating text boxes, columns, headers, footers and page numbers are simplified."
+   ],
+   [
+    "Does it work on my phone?",
+    "Yes. It works in Chrome, Safari and other modern browsers on Android and iPhone."
+   ]
+  ],
+  "related": [
+   "pdf-to-word",
+   "merge-pdf",
+   "compress-pdf",
+   "images-to-pdf"
+  ],
+  "privacy": "file-cdn",
+  "guide": [
+   [
+    "How to convert Word to PDF",
+    "Add your .docx, check the preview, pick the page size and margins, and tap Convert to PDF. The PDF downloads when it's ready."
+   ],
+   [
+    "When to use it",
+    "Job portals, college forms and government sites often accept only PDF. Converting keeps your resume or assignment looking the same on every phone and computer."
+   ],
+   [
+    "Private by design",
+    "Your document is read and converted in your browser and is never uploaded to a server."
+   ]
+  ]
  },
  {
   "id": "instagram-caption-generator",
@@ -1799,7 +2148,7 @@
   "category": "utilities",
   "icon": "stopwatch",
   "description": "A precise stopwatch with laps, lap times and splits to the hundredth of a second.",
-  "meta_description": "A precise online stopwatch to the hundredth of a second, with lap and split times and the fastest and slowest laps highlighted. Stays accurate in the background.",
+  "meta_description": "A precise online stopwatch to the hundredth of a second, with lap and split times and the fastest and slowest laps highlighted. Accurate in the background.",
   "steps": [
    "Press Start to begin timing.",
    "Press Lap to record a lap without stopping.",
@@ -1937,7 +2286,8 @@
    "qr-code-generator",
    "text-case-converter"
   ],
-  "privacy": "calc"
+  "privacy": "calc",
+  "seo_title": "Base64 & URL Encoder / Decoder – Free Online"
  },
  {
   "id": "typing-speed-test",

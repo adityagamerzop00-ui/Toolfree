@@ -20,8 +20,8 @@ import base64
 
 # ---- Settings -------------------------------------------------------------------------
 BASE_URL = "https://toolsak.online"  # the live domain; change and re-run if it ever moves
-LASTMOD = "2026-11-17"                         # <lastmod> written to sitemap.xml
-LASTMOD_TEXT = "16 Nov 2026"                   # the same date as shown on guide pages
+LASTMOD = "2026-12-14"                         # <lastmod> written to sitemap.xml
+LASTMOD_TEXT = "14 Dec 2026"                   # the same date as shown on guide pages
 SITE_NAME = "Toolsaku"
 # Subpaths the site may be served under (for 404.html, which can be shown at any depth).
 # A request path starting with one of these resolves 404 assets from that prefix, otherwise "/".
@@ -75,6 +75,7 @@ CATS, ICONS, EN = SITE["cats"], SITE["icons"], SITE["en"]
 e = lambda s: html.escape(str(s), quote=True)
 
 # Which tool script(s) each tool needs, in load order (core, i18n and ui-fx load on every page).
+CONVERT_TOOLS = ("pdf-to-word", "word-to-pdf", "background-remover", "heic-to-jpg", "image-to-pixel-art")
 AI_CAPTION_TOOLS = ("instagram-caption-generator", "youtube-title-generator", "video-description-templates", "hashtag-suggestions", "long-to-shorts")
 
 
@@ -88,6 +89,7 @@ def _tool_scripts(t):
     if t.get("embed") == "clipper": return ["clipper.js"]
     if i == "stream-moment-finder": return ["stream-moments.js"]
     if i == "movie-story-narrator": return ["story-narrator.js"]
+    if i in CONVERT_TOOLS: return ["convert-tools.js"]
     if c == "image": return ["image-tools.js"]
     if c == "pdf": return ["pdf-tools.js"]
     if c == "video": return ["video-tools.js"]
@@ -213,8 +215,8 @@ def head(title, desc, canonical, root, extra="", robots=None, base_script="", im
   </head>"""
 
 
-TICKER = ["tick.tools|45 free tools", "tick.nosign|No sign-up", "tick.local|Files processed on your device", "tick.phone|Works on phone",
-          "tick.langs|8 languages", "tick.clip|New: Long Video to Shorts Clipper", "tick.typing|New: Typing Speed Test", "tick.emi|New: EMI &amp; SIP Calculators"]
+TICKER = ["tick.tools|50 free tools", "tick.nosign|No sign-up", "tick.local|Files processed on your device", "tick.phone|Works on phone",
+          "tick.langs|8 languages", "tick.clip|New: PDF to Word", "tick.typing|New: AI Background Remover", "tick.emi|New: Image to Pixel Art &amp; HEIC to JPG"]
 
 
 def shell_top(root):
@@ -441,8 +443,7 @@ def guide_page(g):
 def home_page():
     root = ""
     title = EN["meta.home"]
-    desc = ("Free online tools that run in your browser: resize and compress images, merge and split PDFs, trim and compress videos, "
-            "calculators and more. No sign-up, no upload.")
+    desc = "50 free online tools, no sign-up, no limits: PDF to Word, background remover, HEIC to JPG, pixel art, image, PDF and video tools. Files stay on your device."
     groups = [(k, c, [t for t in TOOLS if t["category"] == k]) for k, c in CATS.items()]
     groups = [g for g in groups if g[2]]
     pop = [BY_ID[i] for i in SITE["popular"] if i in BY_ID]

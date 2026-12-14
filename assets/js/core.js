@@ -65,15 +65,15 @@
       const LOGO = `<svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="xg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2563FF"/><stop offset="1" stop-color="#06B6D4"/></linearGradient></defs><rect width="36" height="36" rx="10" fill="url(#xg)"/><path d="M11 11.5h14M18 11.5v14" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M27.5 5.5l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z" fill="#fff"/></svg>`;
 
       const CATS = {
-        image: { name: "Image", title: "Image tools", icon: "image", desc: "Resize, compress, convert, crop, edit and rotate photos, or turn them into a PDF, in your browser." },
-        pdf: { name: "PDF", title: "PDF tools", icon: "file", desc: "Merge and split PDFs, turn pages into images, or images into a PDF, in your browser." },
+        image: { name: "Image", title: "Image tools", icon: "image", desc: "Resize, compress, convert, crop and edit photos, remove backgrounds, convert HEIC and make pixel art, in your browser." },
+        pdf: { name: "PDF", title: "PDF tools", icon: "file", desc: "Merge, split and compress PDFs, convert PDF to Word and Word to PDF, in your browser." },
         video: { name: "Video", title: "Video tools", icon: "video", desc: "Resize, crop, trim, compress and convert videos, and save YouTube thumbnails, in your browser." },
         calculators: { name: "Calculators", title: "Calculators", icon: "calc", all: "All calculators", desc: "Age, percentage, SIP, loan EMI, BMI, GST and scientific calculators that work as you type." },
         utilities: { name: "Utilities", title: "Utilities", icon: "grid", all: "All utilities", desc: "Timers and a stopwatch, plus password and QR code generators, JSON, Base64 and URL tools, unit conversion and a typing test, right in your browser." },
         text: { name: "Text", title: "Text tools", icon: "type", desc: "Count words and characters, change text case and make fancy Unicode text, in your browser." },
         creator: { name: "Creator", title: "Creator tools", icon: "chat", desc: "Captions, titles, hashtags, descriptions and bios for social media, in your browser." },
       };
-      const POPULAR = ["long-to-shorts", "image-compressor", "image-resizer", "merge-pdf", "age-calculator", "loan-calculator", "qr-code-generator", "word-character-counter", "typing-speed-test"];
+      const POPULAR = ["long-to-shorts", "background-remover", "pdf-to-word", "image-to-pixel-art", "image-compressor", "image-resizer", "merge-pdf", "age-calculator", "loan-calculator", "qr-code-generator", "word-character-counter", "typing-speed-test"];
 
       const FMT = "JPG, PNG or WEBP, up to 20 MB";
       /* Tool registry: add a tool by adding an entry. Live tools need render(mount) and info. */
@@ -126,7 +126,16 @@
           render: (m) => toolEditor(m),
           info: { steps: ["Add a JPG, PNG or WEBP image.", "Adjust brightness, contrast and saturation, or tap a filter.", "Add a border or frame and an optional text watermark.", "Choose JPG or PNG and download."],
             about: "The Photo Editor covers the quick fixes most photos need: lighten a dark shot, add punch with contrast and saturation, or give it a look with one-tap filters such as Vintage, Warm or Vivid. Add a solid, rounded or Polaroid-style frame and a text watermark in any corner. The preview updates as you go and everything happens in your browser.",
-            faq: [["Can it remove the background?", "Background removal isn't included yet — free browser-only options are too heavy for phones. It's planned for a later version."], ["Why choose PNG instead of JPG?", "PNG keeps transparency, including the corners of a Rounded frame, and is lossless. JPG files are much smaller for photos."], ["Will the watermark cover my photo?", "It sits inside the photo at the position you choose. Lower the opacity to make it subtle, or pick a corner to keep it out of the way."]] } },
+            faq: [["Can it remove the background?", "Use the Background Remover: it cuts out the subject with AI in your browser and saves a transparent PNG or adds a colour background."], ["Why choose PNG instead of JPG?", "PNG keeps transparency, including the corners of a Rounded frame, and is lossless. JPG files are much smaller for photos."], ["Will the watermark cover my photo?", "It sits inside the photo at the position you choose. Lower the opacity to make it subtle, or pick a corner to keep it out of the way."]] } },
+        { id: "background-remover", name: "Background Remover", category: "image", icon: "layers", status: "live", added: 47,
+          description: "Remove the background from any photo with AI, then save a transparent PNG or add a colour.",
+          keywords: "remove background bg remover transparent png cutout ai erase background white background product photo passport photo" },
+        { id: "heic-to-jpg", name: "HEIC to JPG", category: "image", icon: "convert", status: "live", added: 48,
+          description: "Convert iPhone HEIC and HEIF photos to JPG or PNG in a batch, and download them all as a ZIP.",
+          keywords: "heic to jpg heif to jpg iphone photo convert heic png ios image batch zip" },
+        { id: "image-to-pixel-art", name: "Image to Pixel Art", category: "image", icon: "grid", status: "live", added: 49,
+          description: "Turn any photo into retro pixel art with Game Boy, NES, PICO-8 and other palettes.",
+          keywords: "pixel art maker image to pixel art 8 bit 8-bit retro game boy nes pico-8 c64 pixelate sprite dithering crt" },
         { id: "long-to-shorts", name: "Long Video to Shorts", category: "video", icon: "play", status: "live", added: 43, description: "Turn one long video into vertical 30–60 second Shorts and Reels with captions, hook titles and music.", keywords: "long video to shorts reels clipper clip maker youtube shorts instagram reels captions vertical 9:16" },
         { id: "video-resizer", name: "Video Resizer", category: "video", icon: "resize", status: "live", description: "Change a video's resolution or reshape it for Reels, Shorts and TikTok.", keywords: "video resize reels tiktok" },
         { id: "video-cropper", name: "Video Cropper", category: "video", icon: "crop", status: "live", description: "Crop the frame of a video to any shape, right in your browser.", keywords: "video crop" },
@@ -141,6 +150,8 @@
         { id: "compress-pdf", name: "Compress PDF", category: "pdf", icon: "compress", status: "live", description: "Make a PDF smaller by turning its pages into compressed images.", keywords: "pdf compress reduce size" },
         { id: "organize-pdf", key: "pdf-page-organizer", name: "PDF Page Organizer", category: "pdf", icon: "layers", status: "live", description: "Reorder, rotate and delete the pages of a PDF.", keywords: "pdf organize reorder delete pages" },
         { id: "pdf-to-images", name: "PDF to Images", category: "pdf", icon: "image", status: "live", description: "Turn every page of a PDF into a JPG or PNG image.", keywords: "pdf to jpg png images" },
+        { id: "pdf-to-word", name: "PDF to Word", category: "pdf", icon: "convert", status: "live", added: 46, description: "Convert a PDF into an editable Word document (.docx) with headings, paragraphs and images.", keywords: "pdf to word pdf to docx convert pdf editable word document doc" },
+        { id: "word-to-pdf", name: "Word to PDF", category: "pdf", icon: "file", status: "live", added: 50, description: "Turn a Word document (.docx) into a PDF with its headings, lists, tables and pictures.", keywords: "word to pdf docx to pdf doc convert document" },
         { id: "instagram-caption-generator", name: "AI Caption Generator", category: "creator", icon: "chat", status: "live", description: "Caption ideas for any topic in four tones, plus AI captions and hashtags in Hinglish or English.", keywords: "instagram caption ai caption hinglish" },
         { id: "youtube-title-generator", name: "YouTube Title Generator", category: "creator", icon: "play", status: "live", description: "Clickable YouTube title ideas with a character count for each.", keywords: "youtube title" },
         { id: "video-description-templates", name: "Video Description Templates", category: "creator", icon: "text", status: "live", description: "Full YouTube descriptions with timestamps, links and socials.", keywords: "youtube description template" },
@@ -201,7 +212,7 @@
 
       /* ===== Views ===== */
       const view = $("#x-view");
-      const HOME_FAQ_EN = [["Is Toolsaku really free?", "Yes. Every tool is free to use with no sign-up, no watermark and no daily limit."], ["Are my files uploaded?", "No for the file tools. Image, PDF and video tools process your files on your own device, inside your browser. AI tools (captions, titles, hashtags, bio, Stream Moment Finder and AI mode in Long Video to Shorts) send only the text you type, a link, or a few small snapshots to Google Gemini. Your full file is never uploaded."], ["Is there a file size limit?", "Image tools take files up to 20 MB each, PDF tools up to 50 MB and video tools up to 500 MB. Very large files can be slow on older phones."], ["Does it work on my phone?", "Yes. Toolsaku works in modern browsers on iPhone, Android, tablets and computers."], ["Which formats are supported?", "Image tools open and save JPG, PNG and WEBP. Video tools open MP4, MOV, WEBM and MKV and save MP4 (or WebM, MOV and audio in the converter). PDF tools work with standard PDF files."]];
+      const HOME_FAQ_EN = [["Is Toolsaku really free?", "Yes. Every tool is free to use with no sign-up, no watermark and no daily limit."], ["Are my files uploaded?", "No for the file tools. Image, PDF and video tools process your files on your own device, inside your browser. AI tools (captions, titles, hashtags, bio, Stream Moment Finder and AI mode in Long Video to Shorts) send only the text you type, a link, or a few small snapshots to Google Gemini. Your full file is never uploaded."], ["Is there a file size limit?", "Image tools take files up to 20 MB each, PDF tools up to 50 MB and video tools up to 500 MB. Very large files can be slow on older phones."], ["Does it work on my phone?", "Yes. Toolsaku works in modern browsers on iPhone, Android, tablets and computers."], ["Which formats are supported?", "Image tools open and save JPG, PNG and WEBP, and HEIC to JPG converts iPhone HEIC/HEIF photos. Video tools open MP4, MOV, WEBM and MKV and save MP4 (or WebM, MOV and audio in the converter). PDF tools work with standard PDF files, PDF to Word saves .docx and Word to PDF opens .docx."]];
       const HOME_FAQ_HI = [["क्या Toolsaku सच में मुफ़्त है?", "हाँ। हर टूल मुफ़्त है: कोई साइन-अप नहीं, कोई वॉटरमार्क नहीं और कोई रोज़ की सीमा नहीं।"], ["क्या मेरी फ़ाइलें अपलोड होती हैं?", "फ़ाइल वाले टूल्स में नहीं। इमेज, PDF और वीडियो टूल आपकी फ़ाइलें आपके अपने डिवाइस पर, ब्राउज़र के अंदर ही प्रोसेस करते हैं। AI टूल (कैप्शन, टाइटल, हैशटैग, बायो, Stream Moment Finder और Long Video to Shorts का AI मोड) सिर्फ़ आपका लिखा टेक्स्ट, लिंक या कुछ छोटे स्नैपशॉट Google Gemini को भेजते हैं। आपकी पूरी फ़ाइल कभी अपलोड नहीं होती।"], ["क्या फ़ाइल साइज़ की कोई सीमा है?", "इमेज टूल हर फ़ाइल 20 MB तक, PDF टूल 50 MB तक और वीडियो टूल 500 MB तक लेते हैं। बहुत बड़ी फ़ाइलें पुराने फ़ोन पर धीमी चल सकती हैं।"], ["क्या यह मेरे फ़ोन पर चलता है?", "हाँ। Toolsaku iPhone, Android, टैबलेट और कंप्यूटर के नए ब्राउज़र में चलता है।"], ["कौन से फ़ॉर्मैट चलते हैं?", "इमेज टूल JPG, PNG और WEBP खोलते और सेव करते हैं। वीडियो टूल MP4, MOV, WEBM और MKV खोलते हैं और MP4 में सेव करते हैं (कन्वर्टर में WebM, MOV और ऑडियो भी)। PDF टूल सामान्य PDF फ़ाइलों के साथ चलते हैं।"]];
       const homeFaq = () => ((document.documentElement.lang || "").indexOf("hi") === 0 ? HOME_FAQ_HI : HOME_FAQ_EN);
       /* Upcoming tools: shown on the homepage only; kept out of TOOLS, search and counts */
@@ -210,11 +221,10 @@
         ["Invoice Generator", "utilities", "file"], ["Resume Builder", "creator", "user"], ["Color Picker", "utilities", "grid"],
         ["Lorem Ipsum Generator", "text", "text"], ["Slug Generator", "text", "code"], ["Meta Title & Description Generator", "creator", "type"],
         ["Image to Text (OCR)", "image", "image"], ["GIF Maker", "video", "play"], ["Text to Speech", "text", "chat"],
-        ["Screen Recorder", "video", "video"], ["Remove Background", "image", "layers"], ["PDF to Word", "pdf", "convert"],
-        ["Word to PDF", "pdf", "file"], ["Grammar Checker", "text", "case"], ["Cover Letter Generator", "creator", "edit"],
+        ["Screen Recorder", "video", "video"], ["Grammar Checker", "text", "case"], ["Cover Letter Generator", "creator", "edit"],
       ];
       function home() {
-        setMeta(T_("meta.home"), "Free online tools that run in your browser: resize and compress images, merge and split PDFs, trim and compress videos, calculators and more. No sign-up, no upload.");
+        setMeta(T_("meta.home"), "50 free online tools, no sign-up, no limits: PDF to Word, background remover, HEIC to JPG, pixel art, image, PDF and video tools. Files stay on your device.");
         const groups = Object.entries(CATS).map(([k, c]) => [k, c, TOOLS.filter((t) => t.category === k)]).filter((g) => g[2].length);
         const pop = POPULAR.map((id) => byId[id]).filter((t) => t && t.status === "live");
         const mid = Math.ceil(groups.length / 2);

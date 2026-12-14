@@ -3,6 +3,16 @@
   if (!window.I18N) return;
 
   I18N.addStrings("hi", {
+    "tool.pdf-to-word.name": "PDF से Word",
+    "tool.pdf-to-word.desc": "PDF को हेडिंग, पैराग्राफ़ और इमेज के साथ एडिट होने वाली Word (.docx) फ़ाइल में बदलें।",
+    "tool.word-to-pdf.name": "Word से PDF",
+    "tool.word-to-pdf.desc": "Word (.docx) डॉक्यूमेंट को हेडिंग, लिस्ट, टेबल और तस्वीरों के साथ PDF में बदलें।",
+    "tool.background-remover.name": "बैकग्राउंड रिमूवर",
+    "tool.background-remover.desc": "AI से किसी भी फ़ोटो का बैकग्राउंड हटाएँ, फिर ट्रांसपेरेंट PNG सेव करें या रंग लगाएँ।",
+    "tool.heic-to-jpg.name": "HEIC से JPG",
+    "tool.heic-to-jpg.desc": "iPhone की HEIC और HEIF फ़ोटो को एक साथ JPG या PNG में बदलें और सब ZIP में डाउनलोड करें।",
+    "tool.image-to-pixel-art.name": "इमेज से पिक्सल आर्ट",
+    "tool.image-to-pixel-art.desc": "किसी भी फ़ोटो को Game Boy, NES, PICO-8 जैसे पैलेट वाली रेट्रो पिक्सल आर्ट बनाएँ।",
     "tool.image-resizer.name": "इमेज रीसाइज़र",
     "tool.image-resizer.desc": "किसी भी इमेज को सटीक पिक्सेल, प्रतिशत या सोशल मीडिया प्रीसेट में रीसाइज़ करें।",
     "tool.image-compressor.name": "इमेज कंप्रेसर",
@@ -92,7 +102,7 @@
     "tool.text-case-converter.name": "टेक्स्ट केस कन्वर्टर",
     "tool.text-case-converter.desc": "टेक्स्ट को UPPER, lower, Title, Sentence, camelCase, snake_case, kebab-case आदि में बदलें।",
     "cat.image.desc": "फ़ोटो रीसाइज़, कंप्रेस, कन्वर्ट, क्रॉप, एडिट और घुमाएँ, या PDF बनाएँ, अपने ब्राउज़र में।",
-    "cat.pdf.desc": "PDF जोड़ें और अलग करें, पेजों को इमेज या इमेज को PDF में बदलें, अपने ब्राउज़र में।",
+    "cat.pdf.desc": "PDF जोड़ें, अलग करें और कंप्रेस करें, PDF से Word और Word से PDF बनाएँ, अपने ब्राउज़र में।",
     "cat.video.desc": "वीडियो रीसाइज़, क्रॉप, ट्रिम, कंप्रेस और कन्वर्ट करें, YouTube थंबनेल सेव करें, अपने ब्राउज़र में।",
     "cat.calculators.desc": "उम्र, प्रतिशत, SIP, लोन EMI, BMI, GST और साइंटिफ़िक कैलकुलेटर जो टाइप करते ही काम करते हैं।",
     "cat.utilities.desc": "टाइमर, स्टॉपवॉच, पासवर्ड और QR कोड जनरेटर, JSON, Base64 और URL टूल, यूनिट कन्वर्टर और टाइपिंग टेस्ट, अपने ब्राउज़र में।",
@@ -101,6 +111,16 @@
   });
 
   I18N.addStrings("es", {
+    "tool.pdf-to-word.name": "PDF a Word",
+    "tool.pdf-to-word.desc": "Convierte un PDF en un documento de Word (.docx) editable con títulos, párrafos e imágenes.",
+    "tool.word-to-pdf.name": "Word a PDF",
+    "tool.word-to-pdf.desc": "Convierte un documento de Word (.docx) en PDF con sus títulos, listas, tablas e imágenes.",
+    "tool.background-remover.name": "Quitar fondo",
+    "tool.background-remover.desc": "Quita el fondo de cualquier foto con IA y guarda un PNG transparente o añade un color.",
+    "tool.heic-to-jpg.name": "HEIC a JPG",
+    "tool.heic-to-jpg.desc": "Convierte fotos HEIC y HEIF del iPhone a JPG o PNG por lotes y descárgalas en un ZIP.",
+    "tool.image-to-pixel-art.name": "Imagen a pixel art",
+    "tool.image-to-pixel-art.desc": "Convierte cualquier foto en pixel art retro con paletas Game Boy, NES, PICO-8 y más.",
     "tool.image-resizer.name": "Redimensionar imagen",
     "tool.image-resizer.desc": "Cambia el tamaño de cualquier imagen a píxeles exactos, un porcentaje o un formato de redes.",
     "tool.image-compressor.name": "Compresor de imágenes",
@@ -195,6 +215,16 @@
   });
 
   I18N.addStrings("pt", {
+    "tool.pdf-to-word.name": "PDF para Word",
+    "tool.pdf-to-word.desc": "Converta um PDF em um documento do Word (.docx) editável com títulos, parágrafos e imagens.",
+    "tool.word-to-pdf.name": "Word para PDF",
+    "tool.word-to-pdf.desc": "Transforme um documento do Word (.docx) em PDF com títulos, listas, tabelas e imagens.",
+    "tool.background-remover.name": "Removedor de fundo",
+    "tool.background-remover.desc": "Remova o fundo de qualquer foto com IA e salve um PNG transparente ou adicione uma cor.",
+    "tool.heic-to-jpg.name": "HEIC para JPG",
+    "tool.heic-to-jpg.desc": "Converta fotos HEIC e HEIF do iPhone para JPG ou PNG em lote e baixe tudo em um ZIP.",
+    "tool.image-to-pixel-art.name": "Imagem para pixel art",
+    "tool.image-to-pixel-art.desc": "Transforme qualquer foto em pixel art retrô com paletas Game Boy, NES, PICO-8 e mais.",
     "tool.image-resizer.name": "Redimensionar imagem",
     "tool.image-resizer.desc": "Redimensione qualquer imagem para pixels exatos, uma porcentagem ou um formato de redes sociais.",
     "tool.image-compressor.name": "Compressor de imagens",
@@ -289,6 +319,16 @@
   });
 
   I18N.addStrings("fr", {
+    "tool.pdf-to-word.name": "PDF en Word",
+    "tool.pdf-to-word.desc": "Convertissez un PDF en document Word (.docx) modifiable, avec titres, paragraphes et images.",
+    "tool.word-to-pdf.name": "Word en PDF",
+    "tool.word-to-pdf.desc": "Transformez un document Word (.docx) en PDF avec ses titres, listes, tableaux et images.",
+    "tool.background-remover.name": "Supprimer l'arrière-plan",
+    "tool.background-remover.desc": "Supprimez l'arrière-plan d'une photo avec l'IA, puis enregistrez un PNG transparent ou ajoutez une couleur.",
+    "tool.heic-to-jpg.name": "HEIC en JPG",
+    "tool.heic-to-jpg.desc": "Convertissez les photos HEIC et HEIF de l'iPhone en JPG ou PNG par lot et téléchargez-les en ZIP.",
+    "tool.image-to-pixel-art.name": "Image en pixel art",
+    "tool.image-to-pixel-art.desc": "Transformez une photo en pixel art rétro avec les palettes Game Boy, NES, PICO-8 et plus.",
     "tool.image-resizer.name": "Redimensionner une image",
     "tool.image-resizer.desc": "Redimensionnez une image en pixels exacts, en pourcentage ou selon un format réseaux sociaux.",
     "tool.image-compressor.name": "Compresseur d'images",
@@ -383,6 +423,16 @@
   });
 
   I18N.addStrings("ar", {
+    "tool.pdf-to-word.name": "PDF إلى Word",
+    "tool.pdf-to-word.desc": "حوّل ملف PDF إلى مستند Word ‏(.docx) قابل للتعديل مع العناوين والفقرات والصور.",
+    "tool.word-to-pdf.name": "Word إلى PDF",
+    "tool.word-to-pdf.desc": "حوّل مستند Word ‏(.docx) إلى PDF مع العناوين والقوائم والجداول والصور.",
+    "tool.background-remover.name": "إزالة الخلفية",
+    "tool.background-remover.desc": "أزل خلفية أي صورة بالذكاء الاصطناعي واحفظ PNG شفافًا أو أضف لونًا.",
+    "tool.heic-to-jpg.name": "HEIC إلى JPG",
+    "tool.heic-to-jpg.desc": "حوّل صور HEIC وHEIF من الآيفون إلى JPG أو PNG دفعة واحدة ونزّلها في ملف ZIP.",
+    "tool.image-to-pixel-art.name": "صورة إلى بكسل آرت",
+    "tool.image-to-pixel-art.desc": "حوّل أي صورة إلى فن بكسل كلاسيكي بألوان Game Boy وNES وPICO-8 وغيرها.",
     "tool.image-resizer.name": "تغيير حجم الصورة",
     "tool.image-resizer.desc": "غيّر حجم أي صورة بالبكسل أو بالنسبة المئوية أو بقوالب الشبكات الاجتماعية.",
     "tool.image-compressor.name": "ضغط الصور",
@@ -477,6 +527,16 @@
   });
 
   I18N.addStrings("bn", {
+    "tool.pdf-to-word.name": "PDF থেকে Word",
+    "tool.pdf-to-word.desc": "PDF-কে হেডিং, অনুচ্ছেদ ও ছবিসহ এডিটযোগ্য Word (.docx) ফাইলে বদলান।",
+    "tool.word-to-pdf.name": "Word থেকে PDF",
+    "tool.word-to-pdf.desc": "Word (.docx) ডকুমেন্টকে হেডিং, তালিকা, টেবিল ও ছবিসহ PDF-এ বদলান।",
+    "tool.background-remover.name": "ব্যাকগ্রাউন্ড রিমুভার",
+    "tool.background-remover.desc": "AI দিয়ে যেকোনো ছবির ব্যাকগ্রাউন্ড সরান, তারপর স্বচ্ছ PNG সেভ করুন বা রং দিন।",
+    "tool.heic-to-jpg.name": "HEIC থেকে JPG",
+    "tool.heic-to-jpg.desc": "iPhone-এর HEIC ও HEIF ছবি একসাথে JPG বা PNG-এ বদলান এবং ZIP-এ ডাউনলোড করুন।",
+    "tool.image-to-pixel-art.name": "ছবি থেকে পিক্সেল আর্ট",
+    "tool.image-to-pixel-art.desc": "যেকোনো ছবিকে Game Boy, NES, PICO-8 প্যালেটের রেট্রো পিক্সেল আর্টে বদলান।",
     "tool.image-resizer.name": "ইমেজ রিসাইজার",
     "tool.image-resizer.desc": "যেকোনো ছবি নির্দিষ্ট পিক্সেল, শতাংশ বা সোশ্যাল মিডিয়া প্রিসেটে রিসাইজ করুন।",
     "tool.image-compressor.name": "ইমেজ কম্প্রেসর",
@@ -571,6 +631,16 @@
   });
 
   I18N.addStrings("id", {
+    "tool.pdf-to-word.name": "PDF ke Word",
+    "tool.pdf-to-word.desc": "Ubah PDF menjadi dokumen Word (.docx) yang bisa diedit, lengkap dengan judul, paragraf, dan gambar.",
+    "tool.word-to-pdf.name": "Word ke PDF",
+    "tool.word-to-pdf.desc": "Ubah dokumen Word (.docx) menjadi PDF dengan judul, daftar, tabel, dan gambarnya.",
+    "tool.background-remover.name": "Hapus Latar Belakang",
+    "tool.background-remover.desc": "Hapus latar belakang foto apa pun dengan AI, lalu simpan PNG transparan atau tambahkan warna.",
+    "tool.heic-to-jpg.name": "HEIC ke JPG",
+    "tool.heic-to-jpg.desc": "Ubah foto HEIC dan HEIF iPhone ke JPG atau PNG sekaligus dan unduh semuanya dalam ZIP.",
+    "tool.image-to-pixel-art.name": "Gambar ke Pixel Art",
+    "tool.image-to-pixel-art.desc": "Ubah foto apa pun menjadi pixel art retro dengan palet Game Boy, NES, PICO-8, dan lainnya.",
     "tool.image-resizer.name": "Ubah Ukuran Gambar",
     "tool.image-resizer.desc": "Ubah ukuran gambar ke piksel tepat, persentase, atau preset media sosial.",
     "tool.image-compressor.name": "Kompres Gambar",

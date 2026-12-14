@@ -1,7 +1,8 @@
 # Toolsaku
 
-**Toolsaku** (作 saku, "create") is a set of 44 free online tools that run entirely in the browser:
-image (resize, compress, convert, crop, rotate, edit, image to PDF), PDF (merge, split, compress, organize, PDF to image),
+**Toolsaku** (作 saku, "create") is a set of 50 free online tools that run entirely in the browser — no sign-up, no limits, files never leave your device:
+image (resize, compress, convert, crop, rotate, edit, image to PDF, AI background remover, HEIC to JPG, image to pixel art),
+PDF (merge, split, compress, organize, PDF to image, PDF to Word, Word to PDF),
 video (resize, crop, trim, compress, convert, YouTube thumbnails, AI Stream Moment Finder), creator tools (captions, titles, descriptions, hashtags, bios),
 text tools, calculators (percentage, age, SIP, EMI, BMI, GST, scientific) and utilities (timers, stopwatch, passwords, QR codes,
 unit converter, Base64/URL, JSON formatter, typing test). Files are processed on the user's device and are never uploaded.
@@ -15,7 +16,8 @@ It is a plain static site: no framework, no build step needed to deploy. Every t
 
 ```
 index.html                 Home (lists every tool; "coming soon" tools are shown as non-linked cards)
-<slug>/index.html          One page per tool (44 of them)
+<slug>/index.html          One page per tool (50 of them)
+hi/<slug>/index.html       Hindi version of every tool page (hreflang en/hi/x-default)
 about/ privacy/ terms/ disclaimer/
 404.html                   Not-found page (works at any depth, at a domain root or under /Toolfree/)
 assets/css/                base.css (design tokens/components), site.css (Toolsaku styles)
@@ -34,7 +36,7 @@ Only canonical / Open Graph / sitemap URLs are absolute.
 
 ## Changing the site URL
 
-Open `tools/build.py`, set `BASE_URL` (currently `https://sugoitools.netlify.app`), then run:
+Open `tools/build.py`, set `BASE_URL` (currently `https://toolsak.online`), then run:
 
 ```bash
 python3 tools/build.py
@@ -68,8 +70,9 @@ python3 -m http.server 8000
 - Alternatively: **Settings → Pages → Deploy from a branch**, branch `main`, folder `/ (root)`.
 - `.nojekyll` is included so files are served as-is. No `CNAME` file is included; add one only when a custom domain is set.
 
-### Cloudflare Pages
-Connect the repo, framework preset **None**, build command empty, output directory `/`.
+### Cloudflare Pages (current host)
+The live site (https://toolsak.online) deploys from `main` on Cloudflare. Framework preset **None**, build command empty, output directory `/`.
+There is no server backend there: every tool must run in the browser.
 
 ## After deploying
 - Submit `sitemap.xml` in Google Search Console and Bing Webmaster Tools.
@@ -77,9 +80,15 @@ Connect the repo, framework preset **None**, build command empty, output directo
   Contact page was dropped. When you have a real address, add it to the About or Privacy page in `tools/site.json`
   (and a Contact page if you like), then re-run the build.
 - The grey "Advertisement" boxes are placeholders for future ad slots (class `ad-slot`). Hide or fill them before launch.
-- There is no social share image yet (`og:image`); add one to `head()` in `tools/build.py` if you want rich link previews.
+- Share images (`og:image`, `twitter:card summary_large_image`) live in `assets/og/`, made by `tools/og/make_og.py [slug ...]`
+  (needs Playwright; pass slugs to remake only those images). `build.py` adds the tags for every page that has one.
 
 ## Notes
 - PDF tools load pdf-lib / PDF.js, video tools load Mediabunny, and the QR generator loads qrcode-generator from public CDNs
   (jsDelivr / unpkg) when the tool opens. Files are still processed locally.
+- `assets/js/convert-tools.js` holds PDF to Word (PDF.js + a hand-written .docx zipped with JSZip), Word to PDF (mammoth + html2pdf.js),
+  HEIC to JPG (native decode in Safari, heic2any/libheif elsewhere, JSZip for the ZIP), Image to Pixel Art (plain canvas) and the
+  Background Remover (`@imgly/background-removal` from jsDelivr `+esm`, esm.sh fallback; its IS-Net model and ONNX runtime download from
+  staticimgly.com on first use and are cached by the browser). Every library loads lazily with a jsDelivr → unpkg fallback and a timeout.
+  Note: `@imgly/background-removal` is AGPL-3.0 licensed.
 - Theme (light/dark) and language choices are remembered in `localStorage` (`sugoi-theme`, `sugoi-lang`).
